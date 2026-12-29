@@ -277,7 +277,9 @@ export async function verifyLogin(addressRaw: string, signature: string): Promis
       ),
     )
     .orderBy(desc(authNoncesTable.issuedAt))
-    .limit(3);
+    // Anyone may ask for a challenge naming any wallet. Checking only the
+    // newest few would let them push the owner's own challenge out of reach.
+    .limit(50);
 
   let matched: (typeof candidates)[number] | undefined;
   for (const candidate of candidates) {

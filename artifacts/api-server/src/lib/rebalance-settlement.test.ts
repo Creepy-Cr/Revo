@@ -47,6 +47,13 @@ vi.mock("./arc-chain", async (importOriginal) => {
   return { ...actual, getTransferRecoveryStatus };
 });
 
+// Prices come from the live market feed otherwise, and a test must not need it.
+vi.mock("./market", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./market")>();
+  const { quoteFor } = await import("./market-fixtures");
+  return { ...actual, getMarketQuote: vi.fn(async () => quoteFor({ USDC: 1, EURC: 1.16 })) };
+});
+
 const {
   drainProposalSettlements,
   reconcileApprovedProposals,
@@ -590,8 +597,10 @@ describe("carrying a target that needs more than one leg", () => {
     expect(followUp.summary).toContain("Auto-approved under Autonomous mode");
     expect(settleRebalance).toHaveBeenCalledTimes(2);
     const logs = await activities();
-    expect(logs[0]!.detail).toContain("auto-approved under Autonomous mode; it is settling now");
-    expect(logs.at(-1)!.detail).toContain("The approved target is now reached");
+    // Both can carry the same millisecond, so their order is not asserted.
+    const details = logs.map((log) => log.detail).join("\n");
+    expect(details).toContain("auto-approved under Autonomous mode; it is settling now");
+    expect(details).toContain("The approved target is now reached");
   });
 
   it("holds a follow-up that would sell a holding to zero, even in Autonomous mode", async () => {

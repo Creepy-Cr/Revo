@@ -1,13 +1,15 @@
 import type { NextFunction, Request, RequestHandler, Response } from "express";
 
 /**
- * Guards for LLM-backed routes. Each request to the authenticated mainnet API
- * demo, and every request to these routes spends real inference budget via
- * the project's LLM integration - so each route gets:
+ * Guards for routes that are public or expensive. Each one gets:
  *
- *  - a fixed-window per-client rate limit (keyed by proxied client IP), and
- *  - a small global concurrency cap, so a burst from many IPs cannot fan out
- *    into unbounded parallel upstream calls.
+ *  - a fixed-window rate limit per caller, and
+ *  - a global concurrency cap, so a burst from many callers cannot fan out
+ *    into unbounded parallel work.
+ *
+ * A caller is the signed-in wallet where there is one. The website proxies
+ * /api, so many people can arrive from one proxy address; limiting them by
+ * address alone would let one busy user lock out the rest.
  *
  * State is in-memory and per-process, which matches the single-instance
  * deployment; the caps fail closed with 429s, never by silently dropping
@@ -21,10 +23,12 @@ interface WindowEntry {
 
 const SWEEP_INTERVAL_MS = 60_000;
 
-function clientKey(req: Request): string {
-  // Behind a reverse proxy the client address is the first entry of
-  // X-Forwarded-For (req.ip honors this once `trust proxy` is enabled).
+function clientAddress(req: Request): string {
   return req.ip ?? req.socket.remoteAddress ?? "unknown";
+}
+
+function clientKey(req: Request): string {
+  return req.operator ? `wallet:${req.operator.wallet}` : `ip:${clientAddress(req)}`;
 }
 
 export interface LlmGuardOptions {
@@ -36,6 +40,8 @@ export interface LlmGuardOptions {
   maxPerWindow: number;
   /** Max in-flight requests across all clients. */
   maxConcurrent: number;
+  /** Who the limit counts. Defaults to the signed-in wallet, else the address. */
+  keyBy?: (req: Request) => string;
 }
 
 export function llmGuard(options: LlmGuardOptions): RequestHandler {
@@ -54,7 +60,7 @@ export function llmGuard(options: LlmGuardOptions): RequestHandler {
       }
     }
 
-    const key = clientKey(req);
+    const key = (options.keyBy ?? clientKey)(req);
     const entry = windows.get(key);
     if (!entry || now - entry.windowStart >= options.windowMs) {
       windows.set(key, { count: 1, windowStart: now });

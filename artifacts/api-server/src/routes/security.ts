@@ -21,7 +21,14 @@ import {
   type SecurityControls,
 } from "@workspace/db";
 import { auditSafe, verifyAuditChain } from "../lib/audit";
-import { isOperatorRole, requireFreshAuth, requireOperator } from "../lib/auth";
+import {
+  FOUNDING_TREASURY_ID,
+  FRESH_AUTH_MS,
+  isOperatorRole,
+  requireFreshAuth,
+  requireOperator,
+} from "../lib/auth";
+import { llmGuard } from "../lib/llm-guard";
 import {
   getSecurityControls,
   setEmergencyPause,
@@ -30,6 +37,28 @@ import {
 import { logActivity } from "../lib/state";
 
 const router: IRouter = Router();
+
+/**
+ * Rows with no treasury belong to the platform: refused sign-ins, worker
+ * failures. Anyone can open a treasury, so only the founding one, which the
+ * platform's own operators run, may see or acknowledge them.
+ */
+function alertScope(treasuryId: string) {
+  const own = eq(alertsTable.treasuryId, treasuryId);
+  return treasuryId === FOUNDING_TREASURY_ID ? or(own, isNull(alertsTable.treasuryId)) : own;
+}
+function auditScope(treasuryId: string) {
+  const own = eq(auditEventsTable.treasuryId, treasuryId);
+  return treasuryId === FOUNDING_TREASURY_ID ? or(own, isNull(auditEventsTable.treasuryId)) : own;
+}
+
+// Every export re-verifies the whole hash chain, which grows with the platform.
+const auditExportGuard = llmGuard({
+  scope: "audit export",
+  windowMs: 60_000,
+  maxPerWindow: 3,
+  maxConcurrent: 2,
+});
 
 function serializeControls(controls: SecurityControls) {
   return {
@@ -43,8 +72,6 @@ function serializeControls(controls: SecurityControls) {
   };
 }
 
-// Public read: the UI banner and withdrawal form need the pause state and
-// limits before sign-in. Contains no secrets.
 router.get("/treasury/security", requireOperator(), async (req, res): Promise<void> => {
   const controls = await getSecurityControls(req.operator!.treasuryId);
   res.json(GetSecurityStatusResponse.parse(serializeControls(controls)));
@@ -68,7 +95,7 @@ router.post(
           res.status(403).json({ error: "Only an admin can deactivate the emergency pause." });
           return;
         }
-        if (Date.now() - operator.sessionCreatedAt.getTime() > 15 * 60_000) {
+        if (Date.now() - operator.sessionCreatedAt.getTime() > FRESH_AUTH_MS) {
           res.status(401).json({
             error: "Deactivating the pause requires a recent sign-in. Sign in again and retry.",
             code: "stale_session",
@@ -141,6 +168,7 @@ router.put(
 router.get(
   "/treasury/security/audit",
   requireOperator(["viewer", "strategist", "approver", "guardian"]),
+  auditExportGuard,
   async (req, res, next): Promise<void> => {
     try {
       const [verification, events] = await Promise.all([
@@ -149,10 +177,7 @@ router.get(
           .select()
           .from(auditEventsTable)
           .where(
-            or(
-              eq(auditEventsTable.treasuryId, req.operator!.treasuryId),
-              isNull(auditEventsTable.treasuryId),
-            ),
+            auditScope(req.operator!.treasuryId),
           )
           .orderBy(auditEventsTable.seq),
       ]);
@@ -201,10 +226,7 @@ router.get(
         .select()
         .from(alertsTable)
         .where(
-          or(
-            eq(alertsTable.treasuryId, req.operator!.treasuryId),
-            isNull(alertsTable.treasuryId),
-          ),
+          alertScope(req.operator!.treasuryId),
         )
         .orderBy(desc(alertsTable.time))
         .limit(50);
@@ -242,10 +264,7 @@ router.post(
           and(
             eq(alertsTable.id, alertId),
             isNull(alertsTable.acknowledgedAt),
-            or(
-              eq(alertsTable.treasuryId, actor.treasuryId),
-              isNull(alertsTable.treasuryId),
-            ),
+            alertScope(actor.treasuryId),
           ),
         )
         .returning();
@@ -256,10 +275,7 @@ router.post(
           .where(
             and(
               eq(alertsTable.id, alertId),
-              or(
-                eq(alertsTable.treasuryId, actor.treasuryId),
-                isNull(alertsTable.treasuryId),
-              ),
+              alertScope(actor.treasuryId),
             ),
           );
         if (!existing) {
@@ -386,24 +402,21 @@ router.put(
             return { kind: "lastAdmin" as const };
           }
         }
-        const [row] = target
-          ? await tx
-              .update(operatorsTable)
-              .set({ role, updatedAt: new Date() })
-              .where(
-                and(
-                  eq(operatorsTable.treasuryId, actor.treasuryId),
-                  eq(operatorsTable.wallet, wallet),
-                ),
-              )
-              .returning()
-          : await tx
-              .insert(operatorsTable)
-              .values({ wallet, treasuryId: actor.treasuryId, role, addedBy: actor.wallet })
-              .onConflictDoNothing({ target: operatorsTable.wallet })
-              .returning();
-        if (!row) return { kind: "unavailable" as const };
-        return { kind: "ok" as const, row };
+        // Only a wallet already in this treasury. Adding a stranger's wallet
+        // would decide where its owner lands on their first sign-in, and so
+        // whose treasury they would deposit into, without ever asking them.
+        if (!target) return { kind: "notMember" as const };
+        const [row] = await tx
+          .update(operatorsTable)
+          .set({ role, updatedAt: new Date() })
+          .where(
+            and(
+              eq(operatorsTable.treasuryId, actor.treasuryId),
+              eq(operatorsTable.wallet, wallet),
+            ),
+          )
+          .returning();
+        return { kind: "ok" as const, row: row! };
       });
 
       if (result.kind === "lastAdmin") {
@@ -412,8 +425,8 @@ router.put(
         });
         return;
       }
-      if (result.kind === "unavailable") {
-        res.status(409).json({ error: "That wallet already belongs to another treasury." });
+      if (result.kind === "notMember") {
+        res.status(404).json({ error: "That wallet is not a member of this treasury." });
         return;
       }
       await auditSafe({

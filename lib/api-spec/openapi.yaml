@@ -635,7 +635,7 @@ paths:
     put:
       operationId: setOperatorRole
       tags: [treasury]
-      summary: Add an operator or change their role (admin only, recent sign-in required)
+      summary: Change a member's role (admin only, recent sign-in required)
       parameters:
         - name: wallet
           in: path

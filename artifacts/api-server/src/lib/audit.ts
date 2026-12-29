@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { desc, sql } from "drizzle-orm";
+import { desc, gt, sql } from "drizzle-orm";
 import { auditEventsTable, db } from "@workspace/db";
 import { logger } from "./logger";
 
@@ -106,11 +106,30 @@ export async function auditSafe(input: AuditInput): Promise<void> {
   }
 }
 
+const VERIFY_PAGE = 1_000;
+
+/** The log in order, a page at a time, so its length never has to fit in memory. */
+async function* auditRows() {
+  let after = 0;
+  for (;;) {
+    const page = await db
+      .select()
+      .from(auditEventsTable)
+      .where(gt(auditEventsTable.seq, after))
+      .orderBy(auditEventsTable.seq)
+      .limit(VERIFY_PAGE);
+    yield* page;
+    if (page.length < VERIFY_PAGE) return;
+    after = page[page.length - 1]!.seq;
+  }
+}
+
 /** Verifies the whole chain; returns the first broken sequence number or null. */
 export async function verifyAuditChain(): Promise<{ events: number; brokenAtSeq: number | null }> {
-  const rows = await db.select().from(auditEventsTable).orderBy(auditEventsTable.seq);
+  let events = 0;
   let prevHash = GENESIS_HASH;
-  for (const row of rows) {
+  for await (const row of auditRows()) {
+    events += 1;
     const payload = JSON.stringify([
       row.seq,
       row.time.toISOString(),
@@ -126,9 +145,9 @@ export async function verifyAuditChain(): Promise<{ events: number; brokenAtSeq:
     ]);
     const expected = createHash("sha256").update(prevHash).update(payload).digest("hex");
     if (row.prevHash !== prevHash || row.hash !== expected) {
-      return { events: rows.length, brokenAtSeq: row.seq };
+      return { events, brokenAtSeq: row.seq };
     }
     prevHash = row.hash;
   }
-  return { events: rows.length, brokenAtSeq: null };
+  return { events, brokenAtSeq: null };
 }

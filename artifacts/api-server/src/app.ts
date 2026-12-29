@@ -9,6 +9,8 @@ import { logger } from "./lib/logger";
 const app: Express = express();
 const JSON_BODY_LIMIT = process.env.JSON_BODY_LIMIT ?? "256kb";
 
+app.disable("x-powered-by");
+
 // Behind a reverse proxy: trust the first hop so req.ip reflects the real
 // client address (used by the per-client rate limits on LLM routes).
 app.set("trust proxy", 1);
@@ -78,11 +80,17 @@ app.use(
       next(err);
       return;
     }
-    const status =
-      typeof err === "object" && err !== null && "status" in err && err.status === 413 ? 413 : 500;
-    res.status(status).json({
-      message: status === 413 ? "Request body is too large" : "Internal server error",
-    });
+    // body-parser reports a malformed or oversized body as a client error.
+    const reported =
+      typeof err === "object" && err !== null && "status" in err ? err.status : undefined;
+    const status = reported === 400 || reported === 413 ? reported : 500;
+    const message =
+      status === 413
+        ? "Request body is too large"
+        : status === 400
+          ? "The request could not be read"
+          : "Internal server error";
+    res.status(status).json({ message, error: message });
   },
 );
 

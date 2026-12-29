@@ -20,6 +20,12 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
+// Without a listener, an idle connection the database closes (a restart, a
+// failover) ends the whole process. The pool replaces it by itself.
+pool.on("error", (err) => {
+  logger.warn({ err }, "Idle database connection lost");
+});
+
 const server = app.listen(port, (err) => {
   if (err) {
     logger.error({ err }, "Error listening on port");

@@ -22,6 +22,7 @@ const broadcastSignedTransfer = vi.fn();
 const confirmTransfer = vi.fn();
 const getConfirmedReceipt = vi.fn();
 const gasReserveMicroUsdc = vi.fn();
+const assertIssuerAllows = vi.fn(async () => undefined);
 
 const HASHES: string[] = [];
 /** Base units of the last quoted input, so exact-allowance fixtures can match it. */
@@ -65,7 +66,8 @@ function billedReceipt(gasUsed: bigint, ...logs: ReturnType<typeof transferLog>[
 vi.mock("./holdings", () => ({ readCustodyHoldings }));
 vi.mock("./custody-policy", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./custody-policy")>();
-  return { ...actual, assertRebalanceCaps: vi.fn(async () => undefined) };
+  // The issuer check reads live contract state. A unit test must not need Arc.
+  return { ...actual, assertRebalanceCaps: vi.fn(async () => undefined), assertIssuerAllows };
 });
 
 vi.mock("./arc-chain", async (importOriginal) => {

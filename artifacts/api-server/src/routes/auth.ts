@@ -1,4 +1,4 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Request } from "express";
 import {
   GetAuthSessionResponse,
   RequestAuthNonceBody,
@@ -22,21 +22,43 @@ import { llmGuard } from "../lib/llm-guard";
 
 const router: IRouter = Router();
 
-// Auth endpoints are public by necessity - keep them tightly rate-limited.
+/**
+ * One address signing in to one wallet. The wallet is only a claim here, so it
+ * never counts alone: a stranger naming it could otherwise lock its owner out.
+ */
+function signInAttempt(req: Request): string {
+  const address = (req.body as { address?: unknown } | undefined)?.address;
+  const wallet =
+    typeof address === "string" && address.length <= 64 ? address.toLowerCase() : "invalid";
+  return `${req.ip ?? "unknown"}|${wallet}`;
+}
+
+// Sign-in is public by necessity, so it is limited twice: tightly for each
+// wallet an address tries, and more loosely for the address as a whole, which
+// the website's proxy can make many people share.
+const loginFloodGuard = llmGuard({
+  scope: "sign-in",
+  windowMs: 60_000,
+  maxPerWindow: 120,
+  maxConcurrent: 20,
+  keyBy: (req) => `ip:${req.ip ?? "unknown"}`,
+});
 const nonceGuard = llmGuard({
   scope: "login challenge",
   windowMs: 60_000,
   maxPerWindow: 10,
-  maxConcurrent: 4,
+  maxConcurrent: 20,
+  keyBy: signInAttempt,
 });
 const verifyGuard = llmGuard({
   scope: "login verification",
   windowMs: 60_000,
   maxPerWindow: 5,
-  maxConcurrent: 4,
+  maxConcurrent: 20,
+  keyBy: signInAttempt,
 });
 
-router.post("/auth/nonce", nonceGuard, async (req, res): Promise<void> => {
+router.post("/auth/nonce", loginFloodGuard, nonceGuard, async (req, res): Promise<void> => {
   const parsed = RequestAuthNonceBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "A wallet address is required" });
@@ -54,7 +76,7 @@ router.post("/auth/nonce", nonceGuard, async (req, res): Promise<void> => {
   }
 });
 
-router.post("/auth/verify", verifyGuard, async (req, res): Promise<void> => {
+router.post("/auth/verify", loginFloodGuard, verifyGuard, async (req, res): Promise<void> => {
   const parsed = VerifyAuthSignatureBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "A wallet address and signature are required" });
