@@ -342,6 +342,17 @@ export type SettlementResult =
   | { kind: "executed"; proposal: TreasuryProposal; settlement?: SwapSettlement }
   | { kind: "unsettled"; proposal: TreasuryProposal; error: string };
 
+/**
+ * Where a proposal goes when nothing moved. An operator's rebalance is still
+ * theirs to retry. An Auto Invest trade was a decision about one moment's
+ * price, so it is closed: approving it later would trade on a stale reason.
+ */
+function unsettledStatus(proposal: TreasuryProposal): ProposalWrite {
+  return proposal.order
+    ? { status: "rejected", decidedAt: new Date() }
+    : { status: "pending", decidedAt: null };
+}
+
 type ProposalWrite = Partial<typeof treasuryProposalsTable.$inferInsert>;
 
 /**
@@ -410,8 +421,8 @@ async function completeSettledLeg(
   if (executed) {
     await logActivity(
       treasuryId,
-      "Rebalance settled on Arc",
-      describe(standing),
+      row.order ? "Auto Invest trade settled on Arc" : "Rebalance settled on Arc",
+      row.order ? `${row.order.reason} ${describe(standing)}` : describe(standing),
       "executed",
       "onchain",
       row.executionTxHash,
@@ -524,7 +535,8 @@ export async function settleApprovedProposal(
   quote: MarketQuote | null,
 ): Promise<SettlementResult> {
   const targets = proposal.targetAllocations;
-  if (!targets || targets.length === 0) {
+  const order = proposal.order;
+  if (!order && (!targets || targets.length === 0)) {
     const executed = await writeIfStillApproved(treasuryId, proposal.id, {
       status: "executed",
       decidedAt: new Date(),
@@ -541,9 +553,11 @@ export async function settleApprovedProposal(
     return { kind: "executed", proposal: executed ?? proposal };
   }
 
-  const outcome = await settleRebalance(treasuryId, targets, quote, (hash, executor) =>
-    claimBroadcast(treasuryId, proposal.id, hash, executor),
-  );
+  const claim = (hash: Hex, executor: CustodyTransaction) =>
+    claimBroadcast(treasuryId, proposal.id, hash, executor);
+  const outcome = order
+    ? await settleRebalance(treasuryId, [], quote, claim, order)
+    : await settleRebalance(treasuryId, targets!, quote, claim);
 
   if (outcome.kind === "settled") {
     const { settlement } = outcome;
@@ -572,7 +586,7 @@ export async function settleApprovedProposal(
     if (executed) {
       await logActivity(
         treasuryId,
-        "Rebalance needed no swap",
+        order ? "Auto Invest trade not needed" : "Rebalance needed no swap",
         `${outcome.reason} Target: ${proposal.action}.`,
         "executed",
         "system",
@@ -607,15 +621,16 @@ export async function settleApprovedProposal(
   // Refused: nothing of the treasury's value moved, so the operator gets the
   // proposal back. Any hash is kept as the record of the attempt that failed.
   const returned = await writeIfStillApproved(treasuryId, proposal.id, {
-    status: "pending",
-    decidedAt: null,
+    ...unsettledStatus(proposal),
     ...(outcome.txHash ? { executionTxHash: outcome.txHash } : {}),
   });
   if (returned) {
     await logActivity(
       treasuryId,
-      "Rebalance did not settle",
-      `${outcome.reason} No holdings moved, so the proposal is actionable again.`,
+      order ? "Auto Invest trade did not settle" : "Rebalance did not settle",
+      order
+        ? `${order.reason} ${outcome.reason} No holdings moved. The strategy decides again from fresh prices.`
+        : `${outcome.reason} No holdings moved, so the proposal is actionable again.`,
       "failed",
       outcome.txHash ? "onchain" : "system",
       outcome.txHash ?? null,
@@ -795,7 +810,7 @@ export async function reconcileApprovedProposals(
       row.id,
       resolution === "executed"
         ? { status: LEG_SETTLED_STATUS, decidedAt: new Date() }
-        : { status: "pending", decidedAt: null },
+        : unsettledStatus(row),
     );
     // Another instance (or the original settlement) got there first: it owns
     // the operator-facing record of this resolution, so this pass stays quiet.

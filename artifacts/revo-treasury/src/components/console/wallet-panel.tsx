@@ -369,8 +369,8 @@ function ConnectedPanel({
         />
         <p className="text-[12px] text-yellow-500/90 leading-relaxed" data-testid="text-exchange-warning">
           Do not send USDC to the treasury address straight from an exchange. Withdraw from the
-          exchange to your own wallet first, then deposit here. Funds are credited to the address
-          that sent them, and only that address can sign to take them back.
+          exchange to your own wallet first, then deposit here. In a treasury with more than one
+          member, money sent by an exchange cannot be claimed by anyone and stays locked.
         </p>
       </div>
 

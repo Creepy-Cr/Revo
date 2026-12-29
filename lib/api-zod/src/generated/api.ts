@@ -505,6 +505,655 @@ export const GetTreasuryCrosschainBalanceResponse = zod.object({
 
 
 /**
+ * @summary The live Auto Invest strategy, the current draft, the last one that ended, and trades
+ */
+export const GetAutoInvestResponse = zod.object({
+  "live": zod.union([zod.object({
+  "id": zod.string(),
+  "status": zod.string(),
+  "name": zod.string(),
+  "summary": zod.string(),
+  "sourceCommand": zod.string(),
+  "rules": zod.object({
+  "budgetUsd": zod.number(),
+  "maxTotalLossPct": zod.number(),
+  "maxDailyLossPct": zod.number(),
+  "maxTradePct": zod.number(),
+  "maxBuysPerDay": zod.number(),
+  "assets": zod.array(zod.object({
+  "symbol": zod.string(),
+  "entry": zod.object({
+  "kind": zod.enum(['schedule', 'dip', 'breakout']),
+  "everyHours": zod.number().optional(),
+  "pct": zod.number().optional(),
+  "windowHours": zod.number().optional()
+}),
+  "buyUsd": zod.number(),
+  "maxPositionUsd": zod.number(),
+  "takeProfitPct": zod.number().nullable(),
+  "stopLossPct": zod.number(),
+  "trailingStopPct": zod.number().nullable()
+}))
+}),
+  "adjustments": zod.array(zod.string()).describe('What the server changed or filled in, in plain words'),
+  "note": zod.string().nullable(),
+  "stopReason": zod.string().nullable(),
+  "performance": zod.union([zod.object({
+  "valueUsd": zod.number(),
+  "cashUsd": zod.number(),
+  "profitUsd": zod.number(),
+  "profitPct": zod.number(),
+  "todayPct": zod.number()
+}).describe('Reported on what the strategy itself bought and sold, after gas'),zod.null()]),
+  "positions": zod.array(zod.object({
+  "symbol": zod.string(),
+  "units": zod.number(),
+  "costUsd": zod.number(),
+  "averageUsd": zod.number()
+})),
+  "createdAt": zod.string(),
+  "activatedAt": zod.string().nullable(),
+  "stoppedAt": zod.string().nullable()
+}),zod.null()]),
+  "draft": zod.union([zod.object({
+  "id": zod.string(),
+  "status": zod.string(),
+  "name": zod.string(),
+  "summary": zod.string(),
+  "sourceCommand": zod.string(),
+  "rules": zod.object({
+  "budgetUsd": zod.number(),
+  "maxTotalLossPct": zod.number(),
+  "maxDailyLossPct": zod.number(),
+  "maxTradePct": zod.number(),
+  "maxBuysPerDay": zod.number(),
+  "assets": zod.array(zod.object({
+  "symbol": zod.string(),
+  "entry": zod.object({
+  "kind": zod.enum(['schedule', 'dip', 'breakout']),
+  "everyHours": zod.number().optional(),
+  "pct": zod.number().optional(),
+  "windowHours": zod.number().optional()
+}),
+  "buyUsd": zod.number(),
+  "maxPositionUsd": zod.number(),
+  "takeProfitPct": zod.number().nullable(),
+  "stopLossPct": zod.number(),
+  "trailingStopPct": zod.number().nullable()
+}))
+}),
+  "adjustments": zod.array(zod.string()).describe('What the server changed or filled in, in plain words'),
+  "note": zod.string().nullable(),
+  "stopReason": zod.string().nullable(),
+  "performance": zod.union([zod.object({
+  "valueUsd": zod.number(),
+  "cashUsd": zod.number(),
+  "profitUsd": zod.number(),
+  "profitPct": zod.number(),
+  "todayPct": zod.number()
+}).describe('Reported on what the strategy itself bought and sold, after gas'),zod.null()]),
+  "positions": zod.array(zod.object({
+  "symbol": zod.string(),
+  "units": zod.number(),
+  "costUsd": zod.number(),
+  "averageUsd": zod.number()
+})),
+  "createdAt": zod.string(),
+  "activatedAt": zod.string().nullable(),
+  "stoppedAt": zod.string().nullable()
+}),zod.null()]),
+  "last": zod.union([zod.object({
+  "id": zod.string(),
+  "status": zod.string(),
+  "name": zod.string(),
+  "summary": zod.string(),
+  "sourceCommand": zod.string(),
+  "rules": zod.object({
+  "budgetUsd": zod.number(),
+  "maxTotalLossPct": zod.number(),
+  "maxDailyLossPct": zod.number(),
+  "maxTradePct": zod.number(),
+  "maxBuysPerDay": zod.number(),
+  "assets": zod.array(zod.object({
+  "symbol": zod.string(),
+  "entry": zod.object({
+  "kind": zod.enum(['schedule', 'dip', 'breakout']),
+  "everyHours": zod.number().optional(),
+  "pct": zod.number().optional(),
+  "windowHours": zod.number().optional()
+}),
+  "buyUsd": zod.number(),
+  "maxPositionUsd": zod.number(),
+  "takeProfitPct": zod.number().nullable(),
+  "stopLossPct": zod.number(),
+  "trailingStopPct": zod.number().nullable()
+}))
+}),
+  "adjustments": zod.array(zod.string()).describe('What the server changed or filled in, in plain words'),
+  "note": zod.string().nullable(),
+  "stopReason": zod.string().nullable(),
+  "performance": zod.union([zod.object({
+  "valueUsd": zod.number(),
+  "cashUsd": zod.number(),
+  "profitUsd": zod.number(),
+  "profitPct": zod.number(),
+  "todayPct": zod.number()
+}).describe('Reported on what the strategy itself bought and sold, after gas'),zod.null()]),
+  "positions": zod.array(zod.object({
+  "symbol": zod.string(),
+  "units": zod.number(),
+  "costUsd": zod.number(),
+  "averageUsd": zod.number()
+})),
+  "createdAt": zod.string(),
+  "activatedAt": zod.string().nullable(),
+  "stoppedAt": zod.string().nullable()
+}),zod.null()]),
+  "trades": zod.array(zod.object({
+  "id": zod.string(),
+  "side": zod.string(),
+  "symbol": zod.string(),
+  "action": zod.string(),
+  "reason": zod.string(),
+  "status": zod.string().describe('settling | done | refused'),
+  "time": zod.string(),
+  "explorerTxUrl": zod.string().nullable()
+}))
+})
+
+
+/**
+ * @summary Turn an instruction into rules for review; nothing trades until it is started
+ */
+export const draftAutoInvestBodyCommandMin = 4;
+export const draftAutoInvestBodyCommandMax = 600;
+
+
+
+export const DraftAutoInvestBody = zod.object({
+  "command": zod.string().min(draftAutoInvestBodyCommandMin).max(draftAutoInvestBodyCommandMax)
+})
+
+export const DraftAutoInvestResponse = zod.object({
+  "live": zod.union([zod.object({
+  "id": zod.string(),
+  "status": zod.string(),
+  "name": zod.string(),
+  "summary": zod.string(),
+  "sourceCommand": zod.string(),
+  "rules": zod.object({
+  "budgetUsd": zod.number(),
+  "maxTotalLossPct": zod.number(),
+  "maxDailyLossPct": zod.number(),
+  "maxTradePct": zod.number(),
+  "maxBuysPerDay": zod.number(),
+  "assets": zod.array(zod.object({
+  "symbol": zod.string(),
+  "entry": zod.object({
+  "kind": zod.enum(['schedule', 'dip', 'breakout']),
+  "everyHours": zod.number().optional(),
+  "pct": zod.number().optional(),
+  "windowHours": zod.number().optional()
+}),
+  "buyUsd": zod.number(),
+  "maxPositionUsd": zod.number(),
+  "takeProfitPct": zod.number().nullable(),
+  "stopLossPct": zod.number(),
+  "trailingStopPct": zod.number().nullable()
+}))
+}),
+  "adjustments": zod.array(zod.string()).describe('What the server changed or filled in, in plain words'),
+  "note": zod.string().nullable(),
+  "stopReason": zod.string().nullable(),
+  "performance": zod.union([zod.object({
+  "valueUsd": zod.number(),
+  "cashUsd": zod.number(),
+  "profitUsd": zod.number(),
+  "profitPct": zod.number(),
+  "todayPct": zod.number()
+}).describe('Reported on what the strategy itself bought and sold, after gas'),zod.null()]),
+  "positions": zod.array(zod.object({
+  "symbol": zod.string(),
+  "units": zod.number(),
+  "costUsd": zod.number(),
+  "averageUsd": zod.number()
+})),
+  "createdAt": zod.string(),
+  "activatedAt": zod.string().nullable(),
+  "stoppedAt": zod.string().nullable()
+}),zod.null()]),
+  "draft": zod.union([zod.object({
+  "id": zod.string(),
+  "status": zod.string(),
+  "name": zod.string(),
+  "summary": zod.string(),
+  "sourceCommand": zod.string(),
+  "rules": zod.object({
+  "budgetUsd": zod.number(),
+  "maxTotalLossPct": zod.number(),
+  "maxDailyLossPct": zod.number(),
+  "maxTradePct": zod.number(),
+  "maxBuysPerDay": zod.number(),
+  "assets": zod.array(zod.object({
+  "symbol": zod.string(),
+  "entry": zod.object({
+  "kind": zod.enum(['schedule', 'dip', 'breakout']),
+  "everyHours": zod.number().optional(),
+  "pct": zod.number().optional(),
+  "windowHours": zod.number().optional()
+}),
+  "buyUsd": zod.number(),
+  "maxPositionUsd": zod.number(),
+  "takeProfitPct": zod.number().nullable(),
+  "stopLossPct": zod.number(),
+  "trailingStopPct": zod.number().nullable()
+}))
+}),
+  "adjustments": zod.array(zod.string()).describe('What the server changed or filled in, in plain words'),
+  "note": zod.string().nullable(),
+  "stopReason": zod.string().nullable(),
+  "performance": zod.union([zod.object({
+  "valueUsd": zod.number(),
+  "cashUsd": zod.number(),
+  "profitUsd": zod.number(),
+  "profitPct": zod.number(),
+  "todayPct": zod.number()
+}).describe('Reported on what the strategy itself bought and sold, after gas'),zod.null()]),
+  "positions": zod.array(zod.object({
+  "symbol": zod.string(),
+  "units": zod.number(),
+  "costUsd": zod.number(),
+  "averageUsd": zod.number()
+})),
+  "createdAt": zod.string(),
+  "activatedAt": zod.string().nullable(),
+  "stoppedAt": zod.string().nullable()
+}),zod.null()]),
+  "last": zod.union([zod.object({
+  "id": zod.string(),
+  "status": zod.string(),
+  "name": zod.string(),
+  "summary": zod.string(),
+  "sourceCommand": zod.string(),
+  "rules": zod.object({
+  "budgetUsd": zod.number(),
+  "maxTotalLossPct": zod.number(),
+  "maxDailyLossPct": zod.number(),
+  "maxTradePct": zod.number(),
+  "maxBuysPerDay": zod.number(),
+  "assets": zod.array(zod.object({
+  "symbol": zod.string(),
+  "entry": zod.object({
+  "kind": zod.enum(['schedule', 'dip', 'breakout']),
+  "everyHours": zod.number().optional(),
+  "pct": zod.number().optional(),
+  "windowHours": zod.number().optional()
+}),
+  "buyUsd": zod.number(),
+  "maxPositionUsd": zod.number(),
+  "takeProfitPct": zod.number().nullable(),
+  "stopLossPct": zod.number(),
+  "trailingStopPct": zod.number().nullable()
+}))
+}),
+  "adjustments": zod.array(zod.string()).describe('What the server changed or filled in, in plain words'),
+  "note": zod.string().nullable(),
+  "stopReason": zod.string().nullable(),
+  "performance": zod.union([zod.object({
+  "valueUsd": zod.number(),
+  "cashUsd": zod.number(),
+  "profitUsd": zod.number(),
+  "profitPct": zod.number(),
+  "todayPct": zod.number()
+}).describe('Reported on what the strategy itself bought and sold, after gas'),zod.null()]),
+  "positions": zod.array(zod.object({
+  "symbol": zod.string(),
+  "units": zod.number(),
+  "costUsd": zod.number(),
+  "averageUsd": zod.number()
+})),
+  "createdAt": zod.string(),
+  "activatedAt": zod.string().nullable(),
+  "stoppedAt": zod.string().nullable()
+}),zod.null()]),
+  "trades": zod.array(zod.object({
+  "id": zod.string(),
+  "side": zod.string(),
+  "symbol": zod.string(),
+  "action": zod.string(),
+  "reason": zod.string(),
+  "status": zod.string().describe('settling | done | refused'),
+  "time": zod.string(),
+  "explorerTxUrl": zod.string().nullable()
+}))
+})
+
+
+/**
+ * @summary Turn a draft on; it then trades real funds without further approval, inside its limits
+ */
+export const StartAutoInvestParams = zod.object({
+  "strategyId": zod.coerce.string()
+})
+
+export const StartAutoInvestResponse = zod.object({
+  "live": zod.union([zod.object({
+  "id": zod.string(),
+  "status": zod.string(),
+  "name": zod.string(),
+  "summary": zod.string(),
+  "sourceCommand": zod.string(),
+  "rules": zod.object({
+  "budgetUsd": zod.number(),
+  "maxTotalLossPct": zod.number(),
+  "maxDailyLossPct": zod.number(),
+  "maxTradePct": zod.number(),
+  "maxBuysPerDay": zod.number(),
+  "assets": zod.array(zod.object({
+  "symbol": zod.string(),
+  "entry": zod.object({
+  "kind": zod.enum(['schedule', 'dip', 'breakout']),
+  "everyHours": zod.number().optional(),
+  "pct": zod.number().optional(),
+  "windowHours": zod.number().optional()
+}),
+  "buyUsd": zod.number(),
+  "maxPositionUsd": zod.number(),
+  "takeProfitPct": zod.number().nullable(),
+  "stopLossPct": zod.number(),
+  "trailingStopPct": zod.number().nullable()
+}))
+}),
+  "adjustments": zod.array(zod.string()).describe('What the server changed or filled in, in plain words'),
+  "note": zod.string().nullable(),
+  "stopReason": zod.string().nullable(),
+  "performance": zod.union([zod.object({
+  "valueUsd": zod.number(),
+  "cashUsd": zod.number(),
+  "profitUsd": zod.number(),
+  "profitPct": zod.number(),
+  "todayPct": zod.number()
+}).describe('Reported on what the strategy itself bought and sold, after gas'),zod.null()]),
+  "positions": zod.array(zod.object({
+  "symbol": zod.string(),
+  "units": zod.number(),
+  "costUsd": zod.number(),
+  "averageUsd": zod.number()
+})),
+  "createdAt": zod.string(),
+  "activatedAt": zod.string().nullable(),
+  "stoppedAt": zod.string().nullable()
+}),zod.null()]),
+  "draft": zod.union([zod.object({
+  "id": zod.string(),
+  "status": zod.string(),
+  "name": zod.string(),
+  "summary": zod.string(),
+  "sourceCommand": zod.string(),
+  "rules": zod.object({
+  "budgetUsd": zod.number(),
+  "maxTotalLossPct": zod.number(),
+  "maxDailyLossPct": zod.number(),
+  "maxTradePct": zod.number(),
+  "maxBuysPerDay": zod.number(),
+  "assets": zod.array(zod.object({
+  "symbol": zod.string(),
+  "entry": zod.object({
+  "kind": zod.enum(['schedule', 'dip', 'breakout']),
+  "everyHours": zod.number().optional(),
+  "pct": zod.number().optional(),
+  "windowHours": zod.number().optional()
+}),
+  "buyUsd": zod.number(),
+  "maxPositionUsd": zod.number(),
+  "takeProfitPct": zod.number().nullable(),
+  "stopLossPct": zod.number(),
+  "trailingStopPct": zod.number().nullable()
+}))
+}),
+  "adjustments": zod.array(zod.string()).describe('What the server changed or filled in, in plain words'),
+  "note": zod.string().nullable(),
+  "stopReason": zod.string().nullable(),
+  "performance": zod.union([zod.object({
+  "valueUsd": zod.number(),
+  "cashUsd": zod.number(),
+  "profitUsd": zod.number(),
+  "profitPct": zod.number(),
+  "todayPct": zod.number()
+}).describe('Reported on what the strategy itself bought and sold, after gas'),zod.null()]),
+  "positions": zod.array(zod.object({
+  "symbol": zod.string(),
+  "units": zod.number(),
+  "costUsd": zod.number(),
+  "averageUsd": zod.number()
+})),
+  "createdAt": zod.string(),
+  "activatedAt": zod.string().nullable(),
+  "stoppedAt": zod.string().nullable()
+}),zod.null()]),
+  "last": zod.union([zod.object({
+  "id": zod.string(),
+  "status": zod.string(),
+  "name": zod.string(),
+  "summary": zod.string(),
+  "sourceCommand": zod.string(),
+  "rules": zod.object({
+  "budgetUsd": zod.number(),
+  "maxTotalLossPct": zod.number(),
+  "maxDailyLossPct": zod.number(),
+  "maxTradePct": zod.number(),
+  "maxBuysPerDay": zod.number(),
+  "assets": zod.array(zod.object({
+  "symbol": zod.string(),
+  "entry": zod.object({
+  "kind": zod.enum(['schedule', 'dip', 'breakout']),
+  "everyHours": zod.number().optional(),
+  "pct": zod.number().optional(),
+  "windowHours": zod.number().optional()
+}),
+  "buyUsd": zod.number(),
+  "maxPositionUsd": zod.number(),
+  "takeProfitPct": zod.number().nullable(),
+  "stopLossPct": zod.number(),
+  "trailingStopPct": zod.number().nullable()
+}))
+}),
+  "adjustments": zod.array(zod.string()).describe('What the server changed or filled in, in plain words'),
+  "note": zod.string().nullable(),
+  "stopReason": zod.string().nullable(),
+  "performance": zod.union([zod.object({
+  "valueUsd": zod.number(),
+  "cashUsd": zod.number(),
+  "profitUsd": zod.number(),
+  "profitPct": zod.number(),
+  "todayPct": zod.number()
+}).describe('Reported on what the strategy itself bought and sold, after gas'),zod.null()]),
+  "positions": zod.array(zod.object({
+  "symbol": zod.string(),
+  "units": zod.number(),
+  "costUsd": zod.number(),
+  "averageUsd": zod.number()
+})),
+  "createdAt": zod.string(),
+  "activatedAt": zod.string().nullable(),
+  "stoppedAt": zod.string().nullable()
+}),zod.null()]),
+  "trades": zod.array(zod.object({
+  "id": zod.string(),
+  "side": zod.string(),
+  "symbol": zod.string(),
+  "action": zod.string(),
+  "reason": zod.string(),
+  "status": zod.string().describe('settling | done | refused'),
+  "time": zod.string(),
+  "explorerTxUrl": zod.string().nullable()
+}))
+})
+
+
+/**
+ * @summary Turn Auto Invest off, optionally selling its positions first
+ */
+export const StopAutoInvestBody = zod.object({
+  "sell": zod.boolean().describe('Sell every position it opened before switching off')
+})
+
+export const StopAutoInvestResponse = zod.object({
+  "live": zod.union([zod.object({
+  "id": zod.string(),
+  "status": zod.string(),
+  "name": zod.string(),
+  "summary": zod.string(),
+  "sourceCommand": zod.string(),
+  "rules": zod.object({
+  "budgetUsd": zod.number(),
+  "maxTotalLossPct": zod.number(),
+  "maxDailyLossPct": zod.number(),
+  "maxTradePct": zod.number(),
+  "maxBuysPerDay": zod.number(),
+  "assets": zod.array(zod.object({
+  "symbol": zod.string(),
+  "entry": zod.object({
+  "kind": zod.enum(['schedule', 'dip', 'breakout']),
+  "everyHours": zod.number().optional(),
+  "pct": zod.number().optional(),
+  "windowHours": zod.number().optional()
+}),
+  "buyUsd": zod.number(),
+  "maxPositionUsd": zod.number(),
+  "takeProfitPct": zod.number().nullable(),
+  "stopLossPct": zod.number(),
+  "trailingStopPct": zod.number().nullable()
+}))
+}),
+  "adjustments": zod.array(zod.string()).describe('What the server changed or filled in, in plain words'),
+  "note": zod.string().nullable(),
+  "stopReason": zod.string().nullable(),
+  "performance": zod.union([zod.object({
+  "valueUsd": zod.number(),
+  "cashUsd": zod.number(),
+  "profitUsd": zod.number(),
+  "profitPct": zod.number(),
+  "todayPct": zod.number()
+}).describe('Reported on what the strategy itself bought and sold, after gas'),zod.null()]),
+  "positions": zod.array(zod.object({
+  "symbol": zod.string(),
+  "units": zod.number(),
+  "costUsd": zod.number(),
+  "averageUsd": zod.number()
+})),
+  "createdAt": zod.string(),
+  "activatedAt": zod.string().nullable(),
+  "stoppedAt": zod.string().nullable()
+}),zod.null()]),
+  "draft": zod.union([zod.object({
+  "id": zod.string(),
+  "status": zod.string(),
+  "name": zod.string(),
+  "summary": zod.string(),
+  "sourceCommand": zod.string(),
+  "rules": zod.object({
+  "budgetUsd": zod.number(),
+  "maxTotalLossPct": zod.number(),
+  "maxDailyLossPct": zod.number(),
+  "maxTradePct": zod.number(),
+  "maxBuysPerDay": zod.number(),
+  "assets": zod.array(zod.object({
+  "symbol": zod.string(),
+  "entry": zod.object({
+  "kind": zod.enum(['schedule', 'dip', 'breakout']),
+  "everyHours": zod.number().optional(),
+  "pct": zod.number().optional(),
+  "windowHours": zod.number().optional()
+}),
+  "buyUsd": zod.number(),
+  "maxPositionUsd": zod.number(),
+  "takeProfitPct": zod.number().nullable(),
+  "stopLossPct": zod.number(),
+  "trailingStopPct": zod.number().nullable()
+}))
+}),
+  "adjustments": zod.array(zod.string()).describe('What the server changed or filled in, in plain words'),
+  "note": zod.string().nullable(),
+  "stopReason": zod.string().nullable(),
+  "performance": zod.union([zod.object({
+  "valueUsd": zod.number(),
+  "cashUsd": zod.number(),
+  "profitUsd": zod.number(),
+  "profitPct": zod.number(),
+  "todayPct": zod.number()
+}).describe('Reported on what the strategy itself bought and sold, after gas'),zod.null()]),
+  "positions": zod.array(zod.object({
+  "symbol": zod.string(),
+  "units": zod.number(),
+  "costUsd": zod.number(),
+  "averageUsd": zod.number()
+})),
+  "createdAt": zod.string(),
+  "activatedAt": zod.string().nullable(),
+  "stoppedAt": zod.string().nullable()
+}),zod.null()]),
+  "last": zod.union([zod.object({
+  "id": zod.string(),
+  "status": zod.string(),
+  "name": zod.string(),
+  "summary": zod.string(),
+  "sourceCommand": zod.string(),
+  "rules": zod.object({
+  "budgetUsd": zod.number(),
+  "maxTotalLossPct": zod.number(),
+  "maxDailyLossPct": zod.number(),
+  "maxTradePct": zod.number(),
+  "maxBuysPerDay": zod.number(),
+  "assets": zod.array(zod.object({
+  "symbol": zod.string(),
+  "entry": zod.object({
+  "kind": zod.enum(['schedule', 'dip', 'breakout']),
+  "everyHours": zod.number().optional(),
+  "pct": zod.number().optional(),
+  "windowHours": zod.number().optional()
+}),
+  "buyUsd": zod.number(),
+  "maxPositionUsd": zod.number(),
+  "takeProfitPct": zod.number().nullable(),
+  "stopLossPct": zod.number(),
+  "trailingStopPct": zod.number().nullable()
+}))
+}),
+  "adjustments": zod.array(zod.string()).describe('What the server changed or filled in, in plain words'),
+  "note": zod.string().nullable(),
+  "stopReason": zod.string().nullable(),
+  "performance": zod.union([zod.object({
+  "valueUsd": zod.number(),
+  "cashUsd": zod.number(),
+  "profitUsd": zod.number(),
+  "profitPct": zod.number(),
+  "todayPct": zod.number()
+}).describe('Reported on what the strategy itself bought and sold, after gas'),zod.null()]),
+  "positions": zod.array(zod.object({
+  "symbol": zod.string(),
+  "units": zod.number(),
+  "costUsd": zod.number(),
+  "averageUsd": zod.number()
+})),
+  "createdAt": zod.string(),
+  "activatedAt": zod.string().nullable(),
+  "stoppedAt": zod.string().nullable()
+}),zod.null()]),
+  "trades": zod.array(zod.object({
+  "id": zod.string(),
+  "side": zod.string(),
+  "symbol": zod.string(),
+  "action": zod.string(),
+  "reason": zod.string(),
+  "status": zod.string().describe('settling | done | refused'),
+  "time": zod.string(),
+  "explorerTxUrl": zod.string().nullable()
+}))
+})
+
+
+/**
  * Replaces the active policy, withdraws waiting proposals and starts settling one swap at a time. Returns as soon as the first leg is claimed; poll the proposals for the outcome.
  * @summary Sell every tradable holding into USDC so it can be withdrawn
  */

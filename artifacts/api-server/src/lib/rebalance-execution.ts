@@ -39,7 +39,7 @@
  */
 
 import type { Address, Hex } from "viem";
-import type { AllocationTarget } from "@workspace/db";
+import type { AllocationTarget, TradeOrder } from "@workspace/db";
 import {
   ChainError,
   EXPLORER_URL,
@@ -454,6 +454,64 @@ async function planSwap(
   };
 }
 
+/**
+ * Sizes one exact order from the wallet's live balances. Everything after
+ * this (quote, limits, issuer checks, simulation, signing) is the same path a
+ * rebalance takes; only the question "how much of what" is answered here.
+ *
+ * A buy that cannot be funded in full is refused, not shrunk. A sale larger
+ * than the balance sells the balance.
+ */
+export async function planOrder(
+  treasuryId: string,
+  order: TradeOrder,
+  quote: MarketQuote | null,
+): Promise<PlanResult> {
+  const token = ARC_TOKENS[order.symbol];
+  const usdc = ARC_TOKENS.USDC!;
+  if (!token || !token.tradable || token.role !== "risk") {
+    return { kind: "refused", reason: `${order.symbol} is not a token Revo trades.` };
+  }
+  const custody = await readCustodyHoldings(treasuryId);
+  if (!custody.ok) {
+    return { kind: "refused", reason: `Arc could not be read (${custody.error ?? "RPC unreachable"}), so the trade was not sized.` };
+  }
+  const held = (symbol: string) => BigInt(custody.holdings.find((h) => h.symbol === symbol)?.raw ?? "0");
+  const entry = referenceEntryFor(priceIdOf(token.price), quote);
+  if (!entry || !isCurrentReference(entry)) {
+    return { kind: "refused", reason: `No current independent market price for ${token.symbol}, so the trade was not sized.` };
+  }
+
+  let amountBaseUnits: bigint;
+  if (order.side === "buy") {
+    amountBaseUnits = toBaseUnits((order.usd ?? 0).toFixed(usdc.decimals), usdc.decimals) ?? 0n;
+    let reserve: bigint;
+    try {
+      reserve = await gasReserveMicroUsdc(GAS_BUDGET_UNITS);
+    } catch (error) {
+      return { kind: "refused", reason: error instanceof Error ? error.message : "Arc gas prices could not be read." };
+    }
+    if (amountBaseUnits > held("USDC") - reserve) {
+      return { kind: "refused", reason: "The treasury does not hold enough USDC for this buy after gas." };
+    }
+  } else {
+    const wanted = BigInt(order.raw ?? "0");
+    amountBaseUnits = wanted < held(token.symbol) ? wanted : held(token.symbol);
+  }
+  const input = order.side === "buy" ? usdc : token;
+  const output = order.side === "buy" ? token : usdc;
+  const amount = fromBaseUnits(amountBaseUnits, input.decimals);
+  const notionalUsd = Number(amount) * (order.side === "buy" ? (quote?.usdcUsd ?? 1) : entry.usd);
+  if (amountBaseUnits <= 0n || notionalUsd < MIN_LEG_USD) {
+    return { kind: "nothing-to-do", reason: `The ${token.symbol} trade is under $${MIN_LEG_USD}, too small to be worth a swap.` };
+  }
+  return {
+    kind: "swap",
+    leg: { input, output, amount, amountBaseUnits, notionalUsd },
+    outputHeldBefore: held(output.symbol),
+  };
+}
+
 /** Whether Arc bills this token's balance for gas, which is USDC and only USDC. */
 function isGasAsset(token: ArcToken): boolean {
   return token.address.toLowerCase() === USDC_ADDRESS.toLowerCase();
@@ -719,6 +777,7 @@ export async function settleRebalance(
   targets: AllocationTarget[],
   marketQuote: MarketQuote | null,
   claimBroadcast?: SwapBroadcastClaim,
+  order?: TradeOrder | null,
 ): Promise<RebalanceOutcome> {
   try {
     // The anchor price must be current before anything is sized; the two
@@ -737,7 +796,9 @@ export async function settleRebalance(
   }
   let plan: PlanResult;
   try {
-    plan = await planSwap(treasuryId, targets, marketQuote);
+    plan = order
+      ? await planOrder(treasuryId, order, marketQuote)
+      : await planSwap(treasuryId, targets, marketQuote);
   } catch (error) {
     return classify(error, "sizing the trade");
   }

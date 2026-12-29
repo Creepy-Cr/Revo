@@ -27,6 +27,8 @@ import type {
   AuditExport,
   AuthChallenge,
   AuthSession,
+  AutoInvestOverview,
+  AutoInvestStopInput,
   ChainParams,
   ChainStatus,
   CrosschainBalance,
@@ -1711,6 +1713,317 @@ export function useGetTreasuryCrosschainBalance<TData = Awaited<ReturnType<typeo
 
 
 
+
+export const getGetAutoInvestUrl = () => {
+
+
+
+
+  return `/api/treasury/auto-invest`
+}
+
+/**
+ * @summary The live Auto Invest strategy, the current draft, the last one that ended, and trades
+ */
+export const getAutoInvest = async ( options?: Parameters<typeof customFetch>[1]): Promise<AutoInvestOverview> => {
+
+  return customFetch<AutoInvestOverview>(getGetAutoInvestUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAutoInvestQueryKey = () => {
+    return [
+    `/api/treasury/auto-invest`
+    ] as const;
+    }
+
+
+export const getGetAutoInvestQueryOptions = <TData = Awaited<ReturnType<typeof getAutoInvest>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAutoInvest>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAutoInvestQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAutoInvest>>> = ({ signal }) => getAutoInvest({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAutoInvest>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAutoInvestQueryResult = NonNullable<Awaited<ReturnType<typeof getAutoInvest>>>
+export type GetAutoInvestQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary The live Auto Invest strategy, the current draft, the last one that ended, and trades
+ */
+
+export function useGetAutoInvest<TData = Awaited<ReturnType<typeof getAutoInvest>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAutoInvest>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAutoInvestQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDraftAutoInvestUrl = () => {
+
+
+
+
+  return `/api/treasury/auto-invest/draft`
+}
+
+/**
+ * @summary Turn an instruction into rules for review; nothing trades until it is started
+ */
+export const draftAutoInvest = async (treasuryCommandInput: TreasuryCommandInput, options?: Parameters<typeof customFetch>[1]): Promise<AutoInvestOverview> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return customFetch<AutoInvestOverview>(getDraftAutoInvestUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(treasuryCommandInput)
+  }
+);}
+
+
+
+
+
+export const getDraftAutoInvestMutationKey = () => ['draftAutoInvest'] as const;
+
+export const getDraftAutoInvestMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof draftAutoInvest>>, TError,DraftAutoInvestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof draftAutoInvest>>, TError,DraftAutoInvestMutationVariables, TContext> => {
+
+const mutationKey = getDraftAutoInvestMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof draftAutoInvest>>, DraftAutoInvestMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  draftAutoInvest(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DraftAutoInvestMutationResult = NonNullable<Awaited<ReturnType<typeof draftAutoInvest>>>
+    export type DraftAutoInvestMutationBody = BodyType<TreasuryCommandInput>
+    export type DraftAutoInvestMutationError = ErrorType<unknown>
+    export type DraftAutoInvestMutationVariables = {data: BodyType<TreasuryCommandInput>}
+
+    /**
+ * @summary Turn an instruction into rules for review; nothing trades until it is started
+ */
+export const useDraftAutoInvest = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof draftAutoInvest>>, TError,DraftAutoInvestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof draftAutoInvest>>,
+        TError,
+        DraftAutoInvestMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDraftAutoInvestMutationOptions(options));
+    }
+
+export const getStartAutoInvestUrl = (strategyId: string,) => {
+
+
+
+
+  return `/api/treasury/auto-invest/${strategyId}/start`
+}
+
+/**
+ * @summary Turn a draft on; it then trades real funds without further approval, inside its limits
+ */
+export const startAutoInvest = async (strategyId: string, options?: Parameters<typeof customFetch>[1]): Promise<AutoInvestOverview> => {
+
+  return customFetch<AutoInvestOverview>(getStartAutoInvestUrl(strategyId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getStartAutoInvestMutationKey = () => ['startAutoInvest'] as const;
+
+export const getStartAutoInvestMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startAutoInvest>>, TError,StartAutoInvestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof startAutoInvest>>, TError,StartAutoInvestMutationVariables, TContext> => {
+
+const mutationKey = getStartAutoInvestMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof startAutoInvest>>, StartAutoInvestMutationVariables> = (props) => {
+          const {strategyId} = props ?? {};
+
+          return  startAutoInvest(strategyId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StartAutoInvestMutationResult = NonNullable<Awaited<ReturnType<typeof startAutoInvest>>>
+
+    export type StartAutoInvestMutationError = ErrorType<unknown>
+    export type StartAutoInvestMutationVariables = {strategyId: string}
+
+    /**
+ * @summary Turn a draft on; it then trades real funds without further approval, inside its limits
+ */
+export const useStartAutoInvest = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startAutoInvest>>, TError,StartAutoInvestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof startAutoInvest>>,
+        TError,
+        StartAutoInvestMutationVariables,
+        TContext
+      > => {
+      return useMutation(getStartAutoInvestMutationOptions(options));
+    }
+
+export const getStopAutoInvestUrl = () => {
+
+
+
+
+  return `/api/treasury/auto-invest/stop`
+}
+
+/**
+ * @summary Turn Auto Invest off, optionally selling its positions first
+ */
+export const stopAutoInvest = async (autoInvestStopInput: AutoInvestStopInput, options?: Parameters<typeof customFetch>[1]): Promise<AutoInvestOverview> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Array.isArray(h)) return Object.fromEntries(h);
+    return h;
+  };
+return customFetch<AutoInvestOverview>(getStopAutoInvestUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(autoInvestStopInput)
+  }
+);}
+
+
+
+
+
+export const getStopAutoInvestMutationKey = () => ['stopAutoInvest'] as const;
+
+export const getStopAutoInvestMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof stopAutoInvest>>, TError,StopAutoInvestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof stopAutoInvest>>, TError,StopAutoInvestMutationVariables, TContext> => {
+
+const mutationKey = getStopAutoInvestMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof stopAutoInvest>>, StopAutoInvestMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  stopAutoInvest(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StopAutoInvestMutationResult = NonNullable<Awaited<ReturnType<typeof stopAutoInvest>>>
+    export type StopAutoInvestMutationBody = BodyType<AutoInvestStopInput>
+    export type StopAutoInvestMutationError = ErrorType<unknown>
+    export type StopAutoInvestMutationVariables = {data: BodyType<AutoInvestStopInput>}
+
+    /**
+ * @summary Turn Auto Invest off, optionally selling its positions first
+ */
+export const useStopAutoInvest = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof stopAutoInvest>>, TError,StopAutoInvestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof stopAutoInvest>>,
+        TError,
+        StopAutoInvestMutationVariables,
+        TContext
+      > => {
+      return useMutation(getStopAutoInvestMutationOptions(options));
+    }
 
 export const getExitTreasuryToUsdcUrl = () => {
 

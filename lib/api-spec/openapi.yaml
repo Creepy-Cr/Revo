@@ -358,6 +358,72 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CrosschainBalance"
+  /treasury/auto-invest:
+    get:
+      operationId: getAutoInvest
+      tags: [treasury]
+      summary: The live Auto Invest strategy, the current draft, the last one that ended, and trades
+      responses:
+        "200":
+          description: Auto Invest overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutoInvestOverview"
+  /treasury/auto-invest/draft:
+    post:
+      operationId: draftAutoInvest
+      tags: [treasury]
+      summary: Turn an instruction into rules for review; nothing trades until it is started
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TreasuryCommandInput"
+      responses:
+        "201":
+          description: Overview including the new draft
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutoInvestOverview"
+  /treasury/auto-invest/{strategyId}/start:
+    post:
+      operationId: startAutoInvest
+      tags: [treasury]
+      summary: Turn a draft on; it then trades real funds without further approval, inside its limits
+      parameters:
+        - name: strategyId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Overview including the live strategy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutoInvestOverview"
+  /treasury/auto-invest/stop:
+    post:
+      operationId: stopAutoInvest
+      tags: [treasury]
+      summary: Turn Auto Invest off, optionally selling its positions first
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AutoInvestStopInput"
+      responses:
+        "200":
+          description: Overview after stopping
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutoInvestOverview"
   /treasury/exit:
     post:
       operationId: exitTreasuryToUsdc
@@ -1164,6 +1230,169 @@ components:
           type: string
         confirmedAt:
           type: ["string", "null"]
+    AutoInvestStopInput:
+      type: object
+      required: [sell]
+      properties:
+        sell:
+          type: boolean
+          description: Sell every position it opened before switching off
+    AutoInvestEntry:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [schedule, dip, breakout]
+        everyHours:
+          type: number
+        pct:
+          type: number
+        windowHours:
+          type: number
+    AutoInvestAssetRule:
+      type: object
+      required: [symbol, entry, buyUsd, maxPositionUsd, takeProfitPct, stopLossPct, trailingStopPct]
+      properties:
+        symbol:
+          type: string
+        entry:
+          $ref: "#/components/schemas/AutoInvestEntry"
+        buyUsd:
+          type: number
+        maxPositionUsd:
+          type: number
+        takeProfitPct:
+          type: ["number", "null"]
+        stopLossPct:
+          type: number
+        trailingStopPct:
+          type: ["number", "null"]
+    AutoInvestRules:
+      type: object
+      required: [budgetUsd, maxTotalLossPct, maxDailyLossPct, maxTradePct, maxBuysPerDay, assets]
+      properties:
+        budgetUsd:
+          type: number
+        maxTotalLossPct:
+          type: number
+        maxDailyLossPct:
+          type: number
+        maxTradePct:
+          type: number
+        maxBuysPerDay:
+          type: number
+        assets:
+          type: array
+          items:
+            $ref: "#/components/schemas/AutoInvestAssetRule"
+    AutoInvestPerformance:
+      type: object
+      description: Reported on what the strategy itself bought and sold, after gas
+      required: [valueUsd, cashUsd, profitUsd, profitPct, todayPct]
+      properties:
+        valueUsd:
+          type: number
+        cashUsd:
+          type: number
+        profitUsd:
+          type: number
+        profitPct:
+          type: number
+        todayPct:
+          type: number
+    AutoInvestPosition:
+      type: object
+      required: [symbol, units, costUsd, averageUsd]
+      properties:
+        symbol:
+          type: string
+        units:
+          type: number
+        costUsd:
+          type: number
+        averageUsd:
+          type: number
+    AutoInvestStrategy:
+      type: object
+      required: [id, status, name, summary, sourceCommand, rules, adjustments, note, stopReason, performance, positions, createdAt, activatedAt, stoppedAt]
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+        name:
+          type: string
+        summary:
+          type: string
+        sourceCommand:
+          type: string
+        rules:
+          $ref: "#/components/schemas/AutoInvestRules"
+        adjustments:
+          type: array
+          description: What the server changed or filled in, in plain words
+          items:
+            type: string
+        note:
+          type: ["string", "null"]
+        stopReason:
+          type: ["string", "null"]
+        performance:
+          oneOf:
+            - $ref: "#/components/schemas/AutoInvestPerformance"
+            - type: "null"
+        positions:
+          type: array
+          items:
+            $ref: "#/components/schemas/AutoInvestPosition"
+        createdAt:
+          type: string
+        activatedAt:
+          type: ["string", "null"]
+        stoppedAt:
+          type: ["string", "null"]
+    AutoInvestTrade:
+      type: object
+      required: [id, side, symbol, action, reason, status, time, explorerTxUrl]
+      properties:
+        id:
+          type: string
+        side:
+          type: string
+        symbol:
+          type: string
+        action:
+          type: string
+        reason:
+          type: string
+        status:
+          type: string
+          description: settling | done | refused
+        time:
+          type: string
+        explorerTxUrl:
+          type: ["string", "null"]
+    AutoInvestOverview:
+      type: object
+      required: [live, draft, last, trades]
+      properties:
+        live:
+          oneOf:
+            - $ref: "#/components/schemas/AutoInvestStrategy"
+            - type: "null"
+        draft:
+          oneOf:
+            - $ref: "#/components/schemas/AutoInvestStrategy"
+            - type: "null"
+        last:
+          oneOf:
+            - $ref: "#/components/schemas/AutoInvestStrategy"
+            - type: "null"
+        trades:
+          type: array
+          items:
+            $ref: "#/components/schemas/AutoInvestTrade"
     WalletPosition:
       type: object
       required: [address, netDepositedUsdc, withdrawableUsdc, isOwner, owedToOthersUsdc, transfers]

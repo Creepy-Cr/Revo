@@ -49,6 +49,7 @@ import { buildRebalancePlan, normalizeRules } from "../lib/policy-engine";
 import { ARC_TOKENS, tradableRiskTokens } from "../lib/arc-tokens";
 import { buildSignals } from "../lib/signals";
 import { applyRebalance, computeDashboard, loadState, logActivity } from "../lib/state";
+import { liveStrategy, stopStrategy } from "../lib/auto-invest/engine";
 import { getMode, MODE_LABEL, type OperatingMode } from "../lib/operating-mode";
 import { EXIT_COMMAND, EXIT_TARGETS, startProposalSettlement } from "../lib/rebalance-settlement";
 import { EXPLORER_URL } from "../lib/arc-chain";
@@ -672,6 +673,9 @@ router.post("/treasury/policies/:policyId/approve", requireOperator(["approver"]
     // pause is strictly ordered against this activation.
     if ((await getSecurityControls(treasuryId, tx)).pauseActive) return { kind: "paused" as const };
 
+    // A policy and Auto Invest would trade the same holdings against each other.
+    if (await liveStrategy(treasuryId, tx)) return { kind: "auto-invest" as const };
+
     // Atomic claim (id + status guard): only one request flips draft -> active.
     const [activated] = await tx
       .update(policiesTable)
@@ -772,6 +776,13 @@ router.post("/treasury/policies/:policyId/approve", requireOperator(["approver"]
   if (result.kind === "safe") {
     res.status(409).json({
       error: "Safe mode is on: approving a policy would let the engine act. Switch modes first.",
+    });
+    return;
+  }
+
+  if (result.kind === "auto-invest") {
+    res.status(409).json({
+      error: "Auto Invest is on. Turn it off before approving a policy, because both would trade the same funds.",
     });
     return;
   }
@@ -1170,6 +1181,8 @@ router.post("/treasury/exit", requireOperator(["approver"]), async (req, res): P
       .limit(1);
     if (settling) return { error: "A swap is still settling. Try again once it finishes." };
 
+    // The exit sells what Auto Invest holds, so it cannot go on trading it.
+    await stopStrategy(treasuryId, false, "Stopped by an exit to USDC.", tx);
     const now = new Date();
     await tx
       .update(policiesTable)

@@ -40,6 +40,24 @@ const sections: DocSection[] = [
     ),
   },
   {
+    id: 'auto-invest',
+    heading: 'Automatic trading',
+    body: (
+      <>
+        <p>
+          When you turn on Auto Invest, the Service buys and sells tokens with your real funds
+          without asking you before each trade. Profit is not guaranteed and you can lose money.
+        </p>
+        <p>
+          The stop-loss, daily loss and total loss settings are targets. Prices are checked about
+          once a minute, and a sale can be refused when the pool price is too far from the market.
+          A fast fall, a refused sale, missing price data or an outage can make a loss larger than
+          the limit you chose.
+        </p>
+      </>
+    ),
+  },
+  {
     id: 'mainnet-funds',
     heading: 'Mainnet funds',
     body: (

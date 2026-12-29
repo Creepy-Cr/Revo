@@ -354,6 +354,108 @@ export interface OnchainTransfer {
   confirmedAt: string | null;
 }
 
+export interface AutoInvestStopInput {
+  /** Sell every position it opened before switching off */
+  sell: boolean;
+}
+
+export type AutoInvestEntryKind = typeof AutoInvestEntryKind[keyof typeof AutoInvestEntryKind];
+
+
+export const AutoInvestEntryKind = {
+  schedule: 'schedule',
+  dip: 'dip',
+  breakout: 'breakout',
+} as const;
+
+export interface AutoInvestEntry {
+  kind: AutoInvestEntryKind;
+  everyHours?: number;
+  pct?: number;
+  windowHours?: number;
+}
+
+export interface AutoInvestAssetRule {
+  symbol: string;
+  entry: AutoInvestEntry;
+  buyUsd: number;
+  maxPositionUsd: number;
+  /** @nullable */
+  takeProfitPct: number | null;
+  stopLossPct: number;
+  /** @nullable */
+  trailingStopPct: number | null;
+}
+
+export interface AutoInvestRules {
+  budgetUsd: number;
+  maxTotalLossPct: number;
+  maxDailyLossPct: number;
+  maxTradePct: number;
+  maxBuysPerDay: number;
+  assets: AutoInvestAssetRule[];
+}
+
+/**
+ * Reported on what the strategy itself bought and sold, after gas
+ */
+export interface AutoInvestPerformance {
+  valueUsd: number;
+  cashUsd: number;
+  profitUsd: number;
+  profitPct: number;
+  todayPct: number;
+}
+
+export interface AutoInvestPosition {
+  symbol: string;
+  units: number;
+  costUsd: number;
+  averageUsd: number;
+}
+
+export interface AutoInvestStrategy {
+  id: string;
+  status: string;
+  name: string;
+  summary: string;
+  sourceCommand: string;
+  rules: AutoInvestRules;
+  /** What the server changed or filled in, in plain words */
+  adjustments: string[];
+  /** @nullable */
+  note: string | null;
+  /** @nullable */
+  stopReason: string | null;
+  performance: AutoInvestPerformance | null;
+  positions: AutoInvestPosition[];
+  createdAt: string;
+  /** @nullable */
+  activatedAt: string | null;
+  /** @nullable */
+  stoppedAt: string | null;
+}
+
+export interface AutoInvestTrade {
+  id: string;
+  side: string;
+  symbol: string;
+  action: string;
+  reason: string;
+  /** settling | done | refused */
+  status: string;
+  time: string;
+  /** @nullable */
+  explorerTxUrl: string | null;
+}
+
+export interface AutoInvestOverview {
+  live: AutoInvestStrategy | null;
+  draft: AutoInvestStrategy | null;
+  last: AutoInvestStrategy | null;
+  trades: AutoInvestTrade[];
+}
+
 export interface WalletPosition {
   address: string;
   /** Confirmed deposits minus confirmed/pending withdrawals, never below zero */

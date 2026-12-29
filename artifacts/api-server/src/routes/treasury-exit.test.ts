@@ -14,6 +14,7 @@ import {
   auditEventsTable,
   db,
   onchainTransfersTable,
+  operatorsTable,
   policiesTable,
   securityControlsTable,
   treasuriesTable,
@@ -106,7 +107,13 @@ async function position(account: typeof owner) {
     withdrawableUsdc: number | null; isOwner: boolean; owedToOthersUsdc: number | null; netDepositedUsdc: number;
   };
 }
-async function deposit(account: typeof owner, amountUsdc: number) {
+/** Deposits as an invited member, or as a bare address when `invited` is false. */
+async function deposit(account: typeof owner, amountUsdc: number, invited = true) {
+  if (invited) {
+    const wallet = account.address.toLowerCase();
+    await db.insert(operatorsTable).values({ wallet, treasuryId, role: "viewer" })
+      .onConflictDoUpdate({ target: operatorsTable.wallet, set: { treasuryId } });
+  }
   await db.insert(onchainTransfersTable).values({
     id: `t-${randomUUID()}`, treasuryId, direction: "deposit", wallet: account.address.toLowerCase(),
     amountUsdc, status: "confirmed", txHash: `0x${randomBytes(32).toString("hex")}`,
@@ -147,6 +154,7 @@ beforeEach(async () => {
 afterAll(async () => {
   await drainProposalSettlements();
   for (const id of treasuryIds) {
+    await db.delete(operatorsTable).where(eq(operatorsTable.treasuryId, id));
     for (const table of [auditEventsTable, alertsTable, onchainTransfersTable, treasuryProposalsTable, policiesTable, agentActivitiesTable]) {
       await db.delete(table).where(eq(table.treasuryId, id));
     }
@@ -159,7 +167,7 @@ afterAll(async () => {
 
 describe("what each wallet may withdraw", () => {
   it("lets the owner withdraw profit, all of it, leaving only gas", async () => {
-    await deposit(owner, 100);
+    await deposit(owner, 100, false);
     custody.usdc = 130;
     expect(await position(owner)).toMatchObject({ isOwner: true, withdrawableUsdc: 129.99, netDepositedUsdc: 100 });
     expect((await withdraw(owner, 129.99)).status).toBe(201);
@@ -178,6 +186,24 @@ describe("what each wallet may withdraw", () => {
     expect(sign).not.toHaveBeenCalled();
     expect((await withdraw(owner, 119.99)).status).toBe(201);
     expect((await withdraw(member, 50)).status).toBe(201);
+  });
+
+  it("lets a lone owner withdraw what an exchange sent straight to the treasury", async () => {
+    await db.insert(operatorsTable).values({ wallet: owner.address.toLowerCase(), treasuryId, role: "admin" })
+      .onConflictDoUpdate({ target: operatorsTable.wallet, set: { treasuryId } });
+    await deposit(member, 50, false);
+    custody.usdc = 50;
+    custody.uncredited = null;
+    expect(await position(owner)).toMatchObject({ withdrawableUsdc: 49.99, owedToOthersUsdc: 0 });
+    expect((await withdraw(owner, 49.99)).status).toBe(201);
+  });
+
+  it("still protects an outside deposit once anyone else is a member", async () => {
+    const outsider = privateKeyToAccount(generatePrivateKey());
+    await deposit(member, 10);
+    await deposit(outsider, 50, false);
+    custody.usdc = 70;
+    expect((await position(owner)).withdrawableUsdc).toBe(9.99);
   });
 
   it("puts a loss on the owner before anyone else", async () => {
@@ -204,14 +230,16 @@ describe("what each wallet may withdraw", () => {
 
   it("does not offer the owner a deposit that has landed but is not credited yet", async () => {
     await deposit(owner, 100);
+    await deposit(member, 0.000001);
     custody.usdc = 180;
     custody.uncredited = 50_000_000n;
-    expect((await position(owner)).withdrawableUsdc).toBe(129.99);
+    expect((await position(owner)).withdrawableUsdc).toBeCloseTo(129.99, 4);
     expect((await withdraw(owner, 130)).status).toBe(409);
   });
 
   it("holds the owner to its own deposits while recent arrivals are unknown", async () => {
     await deposit(owner, 100);
+    await deposit(member, 1);
     custody.usdc = 180;
     custody.uncredited = null;
     expect((await position(owner)).withdrawableUsdc).toBe(100);

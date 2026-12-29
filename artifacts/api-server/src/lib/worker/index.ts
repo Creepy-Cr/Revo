@@ -8,6 +8,7 @@ import { drawdownMonitorJob } from "./drawdown-monitor";
 import { rebalanceReconcilerJob } from "./rebalance-reconciler";
 import { withdrawalReconcilerJob } from "./withdrawal-reconciler";
 import { ledgerReconcilerJob } from "./ledger-reconciler";
+import { autoInvestJob } from "./auto-invest";
 
 /**
  * Durable background worker.
@@ -40,6 +41,7 @@ const TICK_MS = 15_000;
 const JOBS: WorkerJob[] = [
   withdrawalReconcilerJob,
   rebalanceReconcilerJob,
+  autoInvestJob,
   depositIndexerJob,
   drawdownMonitorJob,
   ledgerReconcilerJob,

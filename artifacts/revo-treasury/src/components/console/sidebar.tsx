@@ -1,5 +1,5 @@
 import { Link } from 'wouter';
-import { LayoutGrid, Wallet, Activity, FileText, Shield, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { LayoutGrid, Wallet, Activity, FileText, Shield, PanelLeftClose, PanelLeftOpen, TrendingUp } from 'lucide-react';
 import { ModeSelector } from './mode-selector';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 const VIEWS = [
   { id: 'overview', label: 'Overview', icon: LayoutGrid },
   { id: 'wallet', label: 'Wallet', icon: Wallet },
+  { id: 'invest', label: 'Invest', icon: TrendingUp },
   { id: 'execution', label: 'Execution', icon: Activity },
   { id: 'strategy', label: 'Strategy', icon: FileText },
   { id: 'system', label: 'System', icon: Shield },
@@ -36,7 +37,7 @@ export function Sidebar({
             key={v.id}
             onClick={() => onViewChange(v.id)}
             className={cn(
-              "flex flex-col items-center justify-center w-16 h-[72px] gap-1.5 transition-colors relative min-h-[44px]", // >= 44px tap target
+              "flex flex-col items-center justify-center flex-1 min-w-0 h-[72px] gap-1.5 transition-colors relative min-h-[44px]", // >= 44px tap target
               activeView === v.id ? "text-primary" : "text-muted-foreground hover:text-white"
             )}
           >

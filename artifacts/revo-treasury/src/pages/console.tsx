@@ -14,6 +14,7 @@ import { DrillControl } from '@/components/console/drill-control';
 import { Terminal, Sparkles, X } from 'lucide-react';
 import { MotionConfig, motion } from 'framer-motion';
 import { WalletPanel } from '@/components/console/wallet-panel';
+import { AutoInvestPanel } from '@/components/console/auto-invest-panel';
 import { CrosschainPanel } from '@/components/console/crosschain-panel';
 import { TreasuryActivation } from '@/components/console/treasury-activation';
 import { WalletProvider } from '@/components/console/wallet-context';
@@ -236,6 +237,12 @@ function ConsoleShell() {
                         <div className="max-w-2xl mx-auto w-full pt-4 flex flex-col gap-6">
                           <WalletPanel />
                           <CrosschainPanel />
+                        </div>
+                      )}
+
+                      {activeView === 'invest' && (
+                        <div className="max-w-3xl mx-auto w-full pt-4">
+                          <AutoInvestPanel />
                         </div>
                       )}
 

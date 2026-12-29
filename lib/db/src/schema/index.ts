@@ -26,3 +26,4 @@ export * from "./onchain";
 export * from "./security";
 export * from "./worker";
 export * from "./chat";
+export * from "./auto-invest";

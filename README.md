@@ -182,6 +182,14 @@ re-rendered with `pnpm --filter @workspace/scripts run render-architecture`.
 - Grounded Q&A over live treasury state, signals and recent activity
 - No execution authority: it cannot approve, sign, pause or change modes
 
+**Auto Invest**
+- An operator writes what to buy, when, and how much may be lost; Arcus turns it into rules once
+- The rules engine, not the model, trades real funds on Arc mainnet every minute without further approval
+- Always on: a budget, a stop-loss per token, a daily loss stop, a total loss limit that sells
+  everything and switches off, 25% of the treasury kept in USDC and at most 35% in one token
+- Turning it on needs an admin with a fresh sign-in. The pause, Safe and Managed mode all stop it.
+  Limits are targets, not guarantees: a fast fall, a refused sale or an outage can exceed them
+
 **Deterministic policy engine**
 - Allocation caps 5 to 35% per sleeve, liquid reserve 25 to 80%, max drawdown 5 to 30%
 - Risk sleeve sized by risk tolerance (4, 10 or 16%), split across EURC, syrupUSDC, cirBTC and

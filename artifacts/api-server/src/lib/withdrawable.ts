@@ -1,8 +1,23 @@
-import { and, eq } from "drizzle-orm";
-import { db, onchainTransfersTable, treasuriesTable } from "@workspace/db";
+import { and, eq, ne } from "drizzle-orm";
+import { db, onchainTransfersTable, operatorsTable, treasuriesTable } from "@workspace/db";
 import { gasReserveMicroUsdc, toMicroUsdc } from "./arc-chain";
 import { readCustodyHoldings } from "./holdings";
 import { uncreditedDepositsMicro } from "./uncredited-deposits";
+
+/**
+ * Whether anyone besides the owner has been invited into this treasury.
+ *
+ * Operators are never removed, so this can only go from false to true: an
+ * owner cannot make another member's claim disappear by changing it.
+ */
+async function hasOtherMembers(executor: Executor, treasuryId: string, owner: string): Promise<boolean> {
+  const [other] = await executor
+    .select({ wallet: operatorsTable.wallet })
+    .from(operatorsTable)
+    .where(and(eq(operatorsTable.treasuryId, treasuryId), ne(operatorsTable.wallet, owner)))
+    .limit(1);
+  return other !== undefined;
+}
 
 /**
  * How much USDC one wallet may take out of a treasury right now.
@@ -18,6 +33,10 @@ import { uncreditedDepositsMicro } from "./uncredited-deposits";
  * depositor's claim is set aside, not by what the owner once deposited.
  * Capping the owner at its deposits left profit in custody with nobody able
  * to withdraw it. The same rule means a loss falls on the owner first.
+ *
+ * A treasury with a single member has nobody to hold anything back for: a
+ * deposit from an address that is not a member is the owner's own, typically
+ * sent straight from an exchange, and that address can never sign for it.
  *
  * The balance is read from Arc, never from the ledger: the ledger records
  * deposits and withdrawals and knows nothing about what a swap did.
@@ -101,13 +120,14 @@ export async function readWithdrawalLimit(
 
   // After the balance, before the ledger: a deposit credited in between is
   // then counted as owed to its sender rather than missed by both.
-  const uncredited = isOwner
+  const shared = !isOwner || (await hasOtherMembers(executor, treasuryId, address));
+  const uncredited = isOwner && shared
     ? await uncreditedDepositsMicro(executor, treasuryId, custody.walletAddress)
     : 0n;
   const { net, pendingMicro } = await netDepositsByWallet(executor, treasuryId);
   let owedToOthersMicro = 0n;
   for (const [other, amount] of net) {
-    if (other !== address && amount > 0n) owedToOthersMicro += amount;
+    if (shared && other !== address && amount > 0n) owedToOthersMicro += amount;
   }
   const netDepositedMicro = net.get(address) ?? 0n;
 

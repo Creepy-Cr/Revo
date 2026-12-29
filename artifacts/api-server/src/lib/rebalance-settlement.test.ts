@@ -459,6 +459,32 @@ describe("reconciling proposals stranded at approved", () => {
 
 const { ARC_TOKENS } = await import("./arc-tokens");
 
+describe("an Auto Invest order", () => {
+  const order = { strategyId: "a", side: "buy" as const, symbol: "cirBTC", usd: 50, reason: "Dip buy." };
+  const seedOrder = (over = {}) => seedProposal({ targetAllocations: null, order, executionTxHash: null, ...over });
+
+  it("is settled as that exact order, never as a target", async () => {
+    const id = await seedOrder();
+    settleRebalance.mockResolvedValue(settled());
+    await settleApprovedProposal(treasuryId, await proposal(id), null);
+    expect(settleRebalance.mock.calls[0]![4]).toEqual(order);
+    expect(await proposal(id)).toMatchObject({ status: "executed" });
+    expect(planRebalanceLeg).not.toHaveBeenCalled();
+    expect((await activities())[0]!.detail).toContain("Dip buy.");
+  });
+
+  it("is closed when nothing moved, so it can never be approved later at a stale price", async () => {
+    const refused = await seedOrder();
+    settleRebalance.mockResolvedValue({ kind: "refused", reason: "too far from the market" });
+    await settleApprovedProposal(treasuryId, await proposal(refused), null);
+    expect(await proposal(refused)).toMatchObject({ status: "rejected" });
+
+    const abandoned = await seedOrder();
+    await reconcileApprovedProposals(treasuryId);
+    expect(await proposal(abandoned)).toMatchObject({ status: "rejected" });
+  });
+});
+
 describe("carrying a target that needs more than one leg", () => {
   const ROTATION = [
     { symbol: "USDC", percentage: 60 },

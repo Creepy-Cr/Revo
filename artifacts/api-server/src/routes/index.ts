@@ -5,6 +5,7 @@ import chainRouter from "./chain";
 import treasuryWalletRouter from "./treasury-wallet";
 import treasuryCrosschainRouter from "./treasury-crosschain";
 import treasurySwapRouter from "./treasury-swap";
+import autoInvestRouter from "./auto-invest";
 import authRouter from "./auth";
 import securityRouter from "./security";
 
@@ -21,6 +22,7 @@ router.use(securityRouter);
 router.use(treasuryWalletRouter);
 router.use(treasuryCrosschainRouter);
 router.use(treasurySwapRouter);
+router.use(autoInvestRouter);
 router.use(treasuryRouter);
 router.use(chainRouter);
 
