@@ -8,7 +8,7 @@
 import type { HealthStatusChecks } from './healthStatusChecks';
 
 export interface HealthStatus {
-  /** ok | degraded */
+  /** ok | degraded | down */
   status: string;
   checks: HealthStatusChecks;
 }

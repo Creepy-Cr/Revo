@@ -63,13 +63,29 @@ import type {
 import { customFetch } from '../custom-fetch';
 import type { ErrorType , BodyType } from '../custom-fetch';
 
-type AwaitedInput<T> = PromiseLike<T> | T;
-
-      type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
-
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
 
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
@@ -142,10 +158,7 @@ export type HealthCheckQueryResult = NonNullable<Awaited<ReturnType<typeof healt
 export type HealthCheckQueryError = ErrorType<unknown>
 
 
-/**
- * @summary Health check
- */
-
+/** @summary Health check */
 export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, TError = ErrorType<unknown>>(
   options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof healthCheck>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
@@ -219,10 +232,7 @@ export type GetChainStatusQueryResult = NonNullable<Awaited<ReturnType<typeof ge
 export type GetChainStatusQueryError = ErrorType<unknown>
 
 
-/**
- * @summary Live Arc chain connectivity status, per RPC provider
- */
-
+/** @summary Live Arc chain connectivity status, per RPC provider */
 export function useGetChainStatus<TData = Awaited<ReturnType<typeof getChainStatus>>, TError = ErrorType<unknown>>(
   options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getChainStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
@@ -296,10 +306,7 @@ export type GetChainParamsQueryResult = NonNullable<Awaited<ReturnType<typeof ge
 export type GetChainParamsQueryError = ErrorType<unknown>
 
 
-/**
- * @summary Public Arc mainnet chain parameters for wallet setup (no auth - needed before sign-in to detect/switch networks)
- */
-
+/** @summary Public Arc mainnet chain parameters for wallet setup (no auth - needed before sign-in to detect/switch networks) */
 export function useGetChainParams<TData = Awaited<ReturnType<typeof getChainParams>>, TError = ErrorType<unknown>>(
   options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getChainParams>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
@@ -373,10 +380,7 @@ export type GetTreasuryDashboardQueryResult = NonNullable<Awaited<ReturnType<typ
 export type GetTreasuryDashboardQueryError = ErrorType<unknown>
 
 
-/**
- * @summary Get the treasury command center snapshot
- */
-
+/** @summary Get the treasury command center snapshot */
 export function useGetTreasuryDashboard<TData = Awaited<ReturnType<typeof getTreasuryDashboard>>, TError = ErrorType<unknown>>(
   options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTreasuryDashboard>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
@@ -450,10 +454,7 @@ export type ListSignalsQueryResult = NonNullable<Awaited<ReturnType<typeof listS
 export type ListSignalsQueryError = ErrorType<unknown>
 
 
-/**
- * @summary List active multimodal alpha signals
- */
-
+/** @summary List active multimodal alpha signals */
 export function useListSignals<TData = Awaited<ReturnType<typeof listSignals>>, TError = ErrorType<unknown>>(
   options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSignals>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
@@ -527,10 +528,7 @@ export type ListTreasuryProposalsQueryResult = NonNullable<Awaited<ReturnType<ty
 export type ListTreasuryProposalsQueryError = ErrorType<unknown>
 
 
-/**
- * @summary List governance proposals and simulated agent actions
- */
-
+/** @summary List governance proposals and simulated agent actions */
 export function useListTreasuryProposals<TData = Awaited<ReturnType<typeof listTreasuryProposals>>, TError = ErrorType<unknown>>(
   options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listTreasuryProposals>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
@@ -609,9 +607,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type StartRiskDrillMutationError = ErrorType<unknown>
 
 
-    /**
- * @summary Start the simulated protocol-exploit safety drill (drill only; no real trade is placed)
- */
+    /** @summary Start the simulated protocol-exploit safety drill (drill only; no real trade is placed) */
 export const useStartRiskDrill = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startRiskDrill>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
@@ -683,9 +679,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ResetRiskDrillMutationError = ErrorType<unknown>
 
 
-    /**
- * @summary End the safety drill and restore the baseline treasury state
- */
+    /** @summary End the safety drill and restore the baseline treasury state */
 export const useResetRiskDrill = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetRiskDrill>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
@@ -710,17 +704,11 @@ export const getSubmitTreasuryCommandUrl = () => {
  */
 export const submitTreasuryCommand = async (treasuryCommandInput: TreasuryCommandInput, options?: Parameters<typeof customFetch>[1]): Promise<Policy> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
-return customFetch<Policy>(getSubmitTreasuryCommandUrl(),
+  return customFetch<Policy>(getSubmitTreasuryCommandUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(treasuryCommandInput)
   }
 );}
@@ -763,9 +751,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SubmitTreasuryCommandMutationError = ErrorType<unknown>
     export type SubmitTreasuryCommandMutationVariables = {data: BodyType<TreasuryCommandInput>}
 
-    /**
- * @summary Compile a natural-language instruction into a structured policy draft for review
- */
+    /** @summary Compile a natural-language instruction into a structured policy draft for review */
 export const useSubmitTreasuryCommand = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof submitTreasuryCommand>>, TError,SubmitTreasuryCommandMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
@@ -832,10 +818,7 @@ export type ListTreasuryPoliciesQueryResult = NonNullable<Awaited<ReturnType<typ
 export type ListTreasuryPoliciesQueryError = ErrorType<unknown>
 
 
-/**
- * @summary List compiled policies (drafts, active, rejected, superseded)
- */
-
+/** @summary List compiled policies (drafts, active, rejected, superseded) */
 export function useListTreasuryPolicies<TData = Awaited<ReturnType<typeof listTreasuryPolicies>>, TError = ErrorType<unknown>>(
   options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listTreasuryPolicies>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
@@ -916,6 +899,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ApproveTreasuryPolicyMutationVariables = {policyId: string}
 
     /**
+ * In Autonomous mode the drafted rebalance is also settled on Arc as a real swap. Activation always succeeds on its own terms; a swap that does not settle leaves the proposal actionable rather than executed.
  * @summary Approve a policy draft; activates it and lets the engine draft a rebalance proposal
  */
 export const useApproveTreasuryPolicy = <TError = ErrorType<unknown>,
@@ -943,17 +927,11 @@ export const getRejectTreasuryPolicyUrl = (policyId: string,) => {
 export const rejectTreasuryPolicy = async (policyId: string,
     decisionReason?: DecisionReason, options?: Parameters<typeof customFetch>[1]): Promise<Policy> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
-return customFetch<Policy>(getRejectTreasuryPolicyUrl(policyId),
+  return customFetch<Policy>(getRejectTreasuryPolicyUrl(policyId),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(decisionReason)
   }
 );}
@@ -996,9 +974,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RejectTreasuryPolicyMutationError = ErrorType<unknown>
     export type RejectTreasuryPolicyMutationVariables = {policyId: string;data?: BodyType<DecisionReason>}
 
-    /**
- * @summary Reject a policy draft with a reason (recorded in the audit log)
- */
+    /** @summary Reject a policy draft with a reason (recorded in the audit log) */
 export const useRejectTreasuryPolicy = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectTreasuryPolicy>>, TError,RejectTreasuryPolicyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
@@ -1072,6 +1048,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ApproveTreasuryProposalMutationVariables = {proposalId: string}
 
     /**
+ * Returns as soon as the proposal is claimed, with status "approved". Settling the rebalance is a chain round trip - sizing the swap against the custody wallet's live balances, quoting it on Uniswap v4, simulating it with eth_call, then signing, broadcasting and confirming - which has no upper bound under Arc congestion, so it is NOT awaited here. Poll the proposal for the outcome: "executed" with executionTxHash means the swap confirmed, and a return to "pending" means nothing moved and the proposal is actionable again. A proposal that stays "approved" is still settling or awaiting reconciliation; it is never re-offered for approval, so the same rebalance cannot be sent twice.
  * @summary Approve a proposal; the rebalance then settles on Arc in the background
  */
 export const useApproveTreasuryProposal = <TError = ErrorType<unknown>,
@@ -1099,17 +1076,11 @@ export const getRejectTreasuryProposalUrl = (proposalId: string,) => {
 export const rejectTreasuryProposal = async (proposalId: string,
     decisionReason?: DecisionReason, options?: Parameters<typeof customFetch>[1]): Promise<TreasuryProposal> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
-return customFetch<TreasuryProposal>(getRejectTreasuryProposalUrl(proposalId),
+  return customFetch<TreasuryProposal>(getRejectTreasuryProposalUrl(proposalId),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(decisionReason)
   }
 );}
@@ -1152,9 +1123,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RejectTreasuryProposalMutationError = ErrorType<unknown>
     export type RejectTreasuryProposalMutationVariables = {proposalId: string;data?: BodyType<DecisionReason>}
 
-    /**
- * @summary Reject a proposal with a reason (recorded in the audit log); no action is taken
- */
+    /** @summary Reject a proposal with a reason (recorded in the audit log); no action is taken */
 export const useRejectTreasuryProposal = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectTreasuryProposal>>, TError,RejectTreasuryProposalMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
@@ -1179,17 +1148,11 @@ export const getAskTreasuryAgentUrl = () => {
  */
 export const askTreasuryAgent = async (agentQuestionInput: AgentQuestionInput, options?: Parameters<typeof customFetch>[1]): Promise<AgentAnswer> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
-return customFetch<AgentAnswer>(getAskTreasuryAgentUrl(),
+  return customFetch<AgentAnswer>(getAskTreasuryAgentUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(agentQuestionInput)
   }
 );}
@@ -1232,9 +1195,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AskTreasuryAgentMutationError = ErrorType<unknown>
     export type AskTreasuryAgentMutationVariables = {data: BodyType<AgentQuestionInput>}
 
-    /**
- * @summary Ask Arcus, the treasury agent, to explain its recent decisions using live treasury data
- */
+    /** @summary Ask Arcus, the treasury agent, to explain its recent decisions using live treasury data */
 export const useAskTreasuryAgent = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof askTreasuryAgent>>, TError,AskTreasuryAgentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
@@ -1301,10 +1262,7 @@ export type ListAgentChatMessagesQueryResult = NonNullable<Awaited<ReturnType<ty
 export type ListAgentChatMessagesQueryError = ErrorType<unknown>
 
 
-/**
- * @summary Get the persisted Arcus conversation history (oldest first)
- */
-
+/** @summary Get the persisted Arcus conversation history (oldest first) */
 export function useListAgentChatMessages<TData = Awaited<ReturnType<typeof listAgentChatMessages>>, TError = ErrorType<unknown>>(
   options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAgentChatMessages>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
@@ -1378,10 +1336,7 @@ export type GetTreasuryWalletInfoQueryResult = NonNullable<Awaited<ReturnType<ty
 export type GetTreasuryWalletInfoQueryError = ErrorType<unknown>
 
 
-/**
- * @summary Get the treasury's Arc deposit address and chain parameters
- */
-
+/** @summary Get the treasury's Arc deposit address and chain parameters */
 export function useGetTreasuryWalletInfo<TData = Awaited<ReturnType<typeof getTreasuryWalletInfo>>, TError = ErrorType<unknown>>(
   options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTreasuryWalletInfo>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
@@ -1413,17 +1368,11 @@ export const getClaimTreasuryDepositUrl = () => {
  */
 export const claimTreasuryDeposit = async (depositClaim: DepositClaim, options?: Parameters<typeof customFetch>[1]): Promise<OnchainTransfer> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
-return customFetch<OnchainTransfer>(getClaimTreasuryDepositUrl(),
+  return customFetch<OnchainTransfer>(getClaimTreasuryDepositUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(depositClaim)
   }
 );}
@@ -1466,9 +1415,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ClaimTreasuryDepositMutationError = ErrorType<unknown>
     export type ClaimTreasuryDepositMutationVariables = {data: BodyType<DepositClaim>}
 
-    /**
- * @summary Credit a confirmed on-chain USDC transfer to the treasury (verified against the Arc RPC)
- */
+    /** @summary Credit a confirmed on-chain USDC transfer to the treasury (verified against the Arc RPC) */
 export const useClaimTreasuryDeposit = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof claimTreasuryDeposit>>, TError,ClaimTreasuryDepositMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
@@ -1493,17 +1440,11 @@ export const getRequestTreasuryWithdrawalUrl = () => {
  */
 export const requestTreasuryWithdrawal = async (withdrawalRequest: WithdrawalRequest, options?: Parameters<typeof customFetch>[1]): Promise<OnchainTransfer> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
-return customFetch<OnchainTransfer>(getRequestTreasuryWithdrawalUrl(),
+  return customFetch<OnchainTransfer>(getRequestTreasuryWithdrawalUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(withdrawalRequest)
   }
 );}
@@ -1546,9 +1487,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RequestTreasuryWithdrawalMutationError = ErrorType<unknown>
     export type RequestTreasuryWithdrawalMutationVariables = {data: BodyType<WithdrawalRequest>}
 
-    /**
- * @summary Withdraw previously deposited USDC back to the depositor's wallet (sent on-chain by the treasury)
- */
+    /** @summary Withdraw previously deposited USDC back to the depositor's wallet (sent on-chain by the treasury) */
 export const useRequestTreasuryWithdrawal = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestTreasuryWithdrawal>>, TError,RequestTreasuryWithdrawalMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
@@ -1615,10 +1554,7 @@ export type GetTreasuryWalletPositionQueryResult = NonNullable<Awaited<ReturnTyp
 export type GetTreasuryWalletPositionQueryError = ErrorType<unknown>
 
 
-/**
- * @summary Get a depositor wallet's net deposited balance and on-chain transfer history
- */
-
+/** @summary Get a depositor wallet's net deposited balance and on-chain transfer history */
 export function useGetTreasuryWalletPosition<TData = Awaited<ReturnType<typeof getTreasuryWalletPosition>>, TError = ErrorType<unknown>>(
  address: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTreasuryWalletPosition>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
@@ -1692,10 +1628,7 @@ export type GetTreasuryCrosschainBalanceQueryResult = NonNullable<Awaited<Return
 export type GetTreasuryCrosschainBalanceQueryError = ErrorType<unknown>
 
 
-/**
- * @summary Read the treasury's Circle Gateway unified USDC balance across supported chains
- */
-
+/** @summary Read the treasury's Circle Gateway unified USDC balance across supported chains */
 export function useGetTreasuryCrosschainBalance<TData = Awaited<ReturnType<typeof getTreasuryCrosschainBalance>>, TError = ErrorType<unknown>>(
   options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTreasuryCrosschainBalance>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
@@ -1769,10 +1702,7 @@ export type GetAutoInvestQueryResult = NonNullable<Awaited<ReturnType<typeof get
 export type GetAutoInvestQueryError = ErrorType<unknown>
 
 
-/**
- * @summary The live Auto Invest strategy, the current draft, the last one that ended, and trades
- */
-
+/** @summary The live Auto Invest strategy, the current draft, the last one that ended, and trades */
 export function useGetAutoInvest<TData = Awaited<ReturnType<typeof getAutoInvest>>, TError = ErrorType<unknown>>(
   options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAutoInvest>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
@@ -1804,17 +1734,11 @@ export const getDraftAutoInvestUrl = () => {
  */
 export const draftAutoInvest = async (treasuryCommandInput: TreasuryCommandInput, options?: Parameters<typeof customFetch>[1]): Promise<AutoInvestOverview> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
-return customFetch<AutoInvestOverview>(getDraftAutoInvestUrl(),
+  return customFetch<AutoInvestOverview>(getDraftAutoInvestUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(treasuryCommandInput)
   }
 );}
@@ -1857,9 +1781,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DraftAutoInvestMutationError = ErrorType<unknown>
     export type DraftAutoInvestMutationVariables = {data: BodyType<TreasuryCommandInput>}
 
-    /**
- * @summary Turn an instruction into rules for review; nothing trades until it is started
- */
+    /** @summary Turn an instruction into rules for review; nothing trades until it is started */
 export const useDraftAutoInvest = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof draftAutoInvest>>, TError,DraftAutoInvestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
@@ -1931,9 +1853,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type StartAutoInvestMutationError = ErrorType<unknown>
     export type StartAutoInvestMutationVariables = {strategyId: string}
 
-    /**
- * @summary Turn a draft on; it then trades real funds without further approval, inside its limits
- */
+    /** @summary Turn a draft on; it then trades real funds without further approval, inside its limits */
 export const useStartAutoInvest = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof startAutoInvest>>, TError,StartAutoInvestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
@@ -1958,17 +1878,11 @@ export const getStopAutoInvestUrl = () => {
  */
 export const stopAutoInvest = async (autoInvestStopInput: AutoInvestStopInput, options?: Parameters<typeof customFetch>[1]): Promise<AutoInvestOverview> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
-return customFetch<AutoInvestOverview>(getStopAutoInvestUrl(),
+  return customFetch<AutoInvestOverview>(getStopAutoInvestUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(autoInvestStopInput)
   }
 );}
@@ -2011,9 +1925,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type StopAutoInvestMutationError = ErrorType<unknown>
     export type StopAutoInvestMutationVariables = {data: BodyType<AutoInvestStopInput>}
 
-    /**
- * @summary Turn Auto Invest off, optionally selling its positions first
- */
+    /** @summary Turn Auto Invest off, optionally selling its positions first */
 export const useStopAutoInvest = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof stopAutoInvest>>, TError,StopAutoInvestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
@@ -2087,6 +1999,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
     /**
+ * Replaces the active policy, withdraws waiting proposals and starts settling one swap at a time. Returns as soon as the first leg is claimed; poll the proposals for the outcome.
  * @summary Sell every tradable holding into USDC so it can be withdrawn
  */
 export const useExitTreasuryToUsdc = <TError = ErrorType<unknown>,
@@ -2155,10 +2068,7 @@ export type GetTreasuryModeQueryResult = NonNullable<Awaited<ReturnType<typeof g
 export type GetTreasuryModeQueryError = ErrorType<unknown>
 
 
-/**
- * @summary Get the current operating mode
- */
-
+/** @summary Get the current operating mode */
 export function useGetTreasuryMode<TData = Awaited<ReturnType<typeof getTreasuryMode>>, TError = ErrorType<unknown>>(
   options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTreasuryMode>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
@@ -2190,17 +2100,11 @@ export const getSetTreasuryModeUrl = () => {
  */
 export const setTreasuryMode = async (operatingModeUpdate: OperatingModeUpdate, options?: Parameters<typeof customFetch>[1]): Promise<OperatingMode> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
-return customFetch<OperatingMode>(getSetTreasuryModeUrl(),
+  return customFetch<OperatingMode>(getSetTreasuryModeUrl(),
   {
     ...options,
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(operatingModeUpdate)
   }
 );}
@@ -2243,9 +2147,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SetTreasuryModeMutationError = ErrorType<unknown>
     export type SetTreasuryModeMutationVariables = {data: BodyType<OperatingModeUpdate>}
 
-    /**
- * @summary Set the operating mode (safe, managed, or autonomous)
- */
+    /** @summary Set the operating mode (safe, managed, or autonomous) */
 export const useSetTreasuryMode = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setTreasuryMode>>, TError,SetTreasuryModeMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
@@ -2270,17 +2172,11 @@ export const getRequestAuthNonceUrl = () => {
  */
 export const requestAuthNonce = async (walletAddressInput: WalletAddressInput, options?: Parameters<typeof customFetch>[1]): Promise<AuthChallenge> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
-return customFetch<AuthChallenge>(getRequestAuthNonceUrl(),
+  return customFetch<AuthChallenge>(getRequestAuthNonceUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(walletAddressInput)
   }
 );}
@@ -2323,9 +2219,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RequestAuthNonceMutationError = ErrorType<unknown>
     export type RequestAuthNonceMutationVariables = {data: BodyType<WalletAddressInput>}
 
-    /**
- * @summary Issue a short-lived single-use sign-in challenge for a wallet address
- */
+    /** @summary Issue a short-lived single-use sign-in challenge for a wallet address */
 export const useRequestAuthNonce = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestAuthNonce>>, TError,RequestAuthNonceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
@@ -2350,17 +2244,11 @@ export const getVerifyAuthSignatureUrl = () => {
  */
 export const verifyAuthSignature = async (signedAuthChallenge: SignedAuthChallenge, options?: Parameters<typeof customFetch>[1]): Promise<OperatorSession> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
-return customFetch<OperatorSession>(getVerifyAuthSignatureUrl(),
+  return customFetch<OperatorSession>(getVerifyAuthSignatureUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(signedAuthChallenge)
   }
 );}
@@ -2403,9 +2291,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type VerifyAuthSignatureMutationError = ErrorType<unknown>
     export type VerifyAuthSignatureMutationVariables = {data: BodyType<SignedAuthChallenge>}
 
-    /**
- * @summary Verify the signed challenge and start an operator session (HttpOnly cookie)
- */
+    /** @summary Verify the signed challenge and start an operator session (HttpOnly cookie) */
 export const useVerifyAuthSignature = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifyAuthSignature>>, TError,VerifyAuthSignatureMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
@@ -2477,9 +2363,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type LogoutOperatorMutationError = ErrorType<unknown>
 
 
-    /**
- * @summary Revoke the current operator session and clear the cookie
- */
+    /** @summary Revoke the current operator session and clear the cookie */
 export const useLogoutOperator = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof logoutOperator>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
@@ -2546,10 +2430,7 @@ export type GetAuthSessionQueryResult = NonNullable<Awaited<ReturnType<typeof ge
 export type GetAuthSessionQueryError = ErrorType<unknown>
 
 
-/**
- * @summary Get the current operator session, if signed in
- */
-
+/** @summary Get the current operator session, if signed in */
 export function useGetAuthSession<TData = Awaited<ReturnType<typeof getAuthSession>>, TError = ErrorType<unknown>>(
   options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAuthSession>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
@@ -2623,10 +2504,7 @@ export type GetSecurityStatusQueryResult = NonNullable<Awaited<ReturnType<typeof
 export type GetSecurityStatusQueryError = ErrorType<unknown>
 
 
-/**
- * @summary Get the emergency pause state and persisted withdrawal limits
- */
-
+/** @summary Get the emergency pause state and persisted withdrawal limits */
 export function useGetSecurityStatus<TData = Awaited<ReturnType<typeof getSecurityStatus>>, TError = ErrorType<unknown>>(
   options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSecurityStatus>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
@@ -2658,17 +2536,11 @@ export const getSetEmergencyPauseUrl = () => {
  */
 export const setEmergencyPause = async (emergencyPauseInput: EmergencyPauseInput, options?: Parameters<typeof customFetch>[1]): Promise<SecurityStatus> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
-return customFetch<SecurityStatus>(getSetEmergencyPauseUrl(),
+  return customFetch<SecurityStatus>(getSetEmergencyPauseUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(emergencyPauseInput)
   }
 );}
@@ -2711,9 +2583,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SetEmergencyPauseMutationError = ErrorType<unknown>
     export type SetEmergencyPauseMutationVariables = {data: BodyType<EmergencyPauseInput>}
 
-    /**
- * @summary Activate or deactivate the emergency pause (guardian/admin; deactivation requires a recent sign-in)
- */
+    /** @summary Activate or deactivate the emergency pause (guardian/admin; deactivation requires a recent sign-in) */
 export const useSetEmergencyPause = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setEmergencyPause>>, TError,SetEmergencyPauseMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
@@ -2738,17 +2608,11 @@ export const getSetSecurityLimitsUrl = () => {
  */
 export const setSecurityLimits = async (securityLimitsInput: SecurityLimitsInput, options?: Parameters<typeof customFetch>[1]): Promise<SecurityStatus> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
-return customFetch<SecurityStatus>(getSetSecurityLimitsUrl(),
+  return customFetch<SecurityStatus>(getSetSecurityLimitsUrl(),
   {
     ...options,
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(securityLimitsInput)
   }
 );}
@@ -2791,9 +2655,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SetSecurityLimitsMutationError = ErrorType<unknown>
     export type SetSecurityLimitsMutationVariables = {data: BodyType<SecurityLimitsInput>}
 
-    /**
- * @summary Update the persisted withdrawal caps (admin only, recent sign-in required)
- */
+    /** @summary Update the persisted withdrawal caps (admin only, recent sign-in required) */
 export const useSetSecurityLimits = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setSecurityLimits>>, TError,SetSecurityLimitsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
@@ -2860,10 +2722,7 @@ export type ExportAuditLogQueryResult = NonNullable<Awaited<ReturnType<typeof ex
 export type ExportAuditLogQueryError = ErrorType<unknown>
 
 
-/**
- * @summary Export the hash-chained audit log with a fresh integrity verification (operators only)
- */
-
+/** @summary Export the hash-chained audit log with a fresh integrity verification (operators only) */
 export function useExportAuditLog<TData = Awaited<ReturnType<typeof exportAuditLog>>, TError = ErrorType<unknown>>(
   options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportAuditLog>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
@@ -2937,10 +2796,7 @@ export type ListAlertsQueryResult = NonNullable<Awaited<ReturnType<typeof listAl
 export type ListAlertsQueryError = ErrorType<unknown>
 
 
-/**
- * @summary List recent persisted alerts, newest first (operators only)
- */
-
+/** @summary List recent persisted alerts, newest first (operators only) */
 export function useListAlerts<TData = Awaited<ReturnType<typeof listAlerts>>, TError = ErrorType<unknown>>(
   options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAlerts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
@@ -3019,9 +2875,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AcknowledgeAlertMutationError = ErrorType<unknown>
     export type AcknowledgeAlertMutationVariables = {alertId: string}
 
-    /**
- * @summary Acknowledge an alert so it leaves the active list (operators only)
- */
+    /** @summary Acknowledge an alert so it leaves the active list (operators only) */
 export const useAcknowledgeAlert = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acknowledgeAlert>>, TError,AcknowledgeAlertMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
@@ -3088,10 +2942,7 @@ export type ListOperatorsQueryResult = NonNullable<Awaited<ReturnType<typeof lis
 export type ListOperatorsQueryError = ErrorType<unknown>
 
 
-/**
- * @summary List registered operators and their roles (admin only)
- */
-
+/** @summary List registered operators and their roles (admin only) */
 export function useListOperators<TData = Awaited<ReturnType<typeof listOperators>>, TError = ErrorType<unknown>>(
   options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOperators>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
@@ -3119,22 +2970,16 @@ export const getSetOperatorRoleUrl = (wallet: string,) => {
 }
 
 /**
- * @summary Add an operator or change their role (admin only, recent sign-in required)
+ * @summary Change a member's role (admin only, recent sign-in required)
  */
 export const setOperatorRole = async (wallet: string,
     operatorRoleInput: OperatorRoleInput, options?: Parameters<typeof customFetch>[1]): Promise<OperatorInfo> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
-return customFetch<OperatorInfo>(getSetOperatorRoleUrl(wallet),
+  return customFetch<OperatorInfo>(getSetOperatorRoleUrl(wallet),
   {
     ...options,
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(operatorRoleInput)
   }
 );}
@@ -3177,9 +3022,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SetOperatorRoleMutationError = ErrorType<unknown>
     export type SetOperatorRoleMutationVariables = {wallet: string;data: BodyType<OperatorRoleInput>}
 
-    /**
- * @summary Add an operator or change their role (admin only, recent sign-in required)
- */
+    /** @summary Change a member's role (admin only, recent sign-in required) */
 export const useSetOperatorRole = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setOperatorRole>>, TError,SetOperatorRoleMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
@@ -3246,10 +3089,7 @@ export type GetTreasurySwapVenueQueryResult = NonNullable<Awaited<ReturnType<typ
 export type GetTreasurySwapVenueQueryError = ErrorType<unknown>
 
 
-/**
- * @summary Report whether Uniswap v4 on Arc is usable for a real swap right now
- */
-
+/** @summary Report whether Uniswap v4 on Arc is usable for a real swap right now */
 export function useGetTreasurySwapVenue<TData = Awaited<ReturnType<typeof getTreasurySwapVenue>>, TError = ErrorType<unknown>>(
   options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTreasurySwapVenue>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
@@ -3281,17 +3121,11 @@ export const getQuoteTreasurySwapUrl = () => {
  */
 export const quoteTreasurySwap = async (swapQuoteInput: SwapQuoteInput, options?: Parameters<typeof customFetch>[1]): Promise<SwapQuote> => {
 
-    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
-    if (!h) return {};
-    if (h instanceof Headers) return Object.fromEntries(h.entries());
-    if (Array.isArray(h)) return Object.fromEntries(h);
-    return h;
-  };
-return customFetch<SwapQuote>(getQuoteTreasurySwapUrl(),
+  return customFetch<SwapQuote>(getQuoteTreasurySwapUrl(),
   {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(swapQuoteInput)
   }
 );}
@@ -3334,9 +3168,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type QuoteTreasurySwapMutationError = ErrorType<unknown>
     export type QuoteTreasurySwapMutationVariables = {data: BodyType<SwapQuoteInput>}
 
-    /**
- * @summary Price a real Uniswap v4 swap on Arc without executing it
- */
+    /** @summary Price a real Uniswap v4 swap on Arc without executing it */
 export const useQuoteTreasurySwap = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof quoteTreasurySwap>>, TError,QuoteTreasurySwapMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<

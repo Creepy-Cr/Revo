@@ -41,6 +41,8 @@ const MAX_BLOCKS_PER_RUN = 900n;
 const CONFIRMATIONS = 12n;
 /** First run scans this much recent history so deposits made while the
  *  service was down are still credited automatically. */
+/** After an outage a run keeps scanning for this long instead of one window. */
+const CATCH_UP_BUDGET_MS = 60_000;
 const BACKFILL_BLOCKS = 3600n;
 /** How far to rewind when the checkpoint block's hash no longer matches the
  *  canonical chain (reorg). Rescans are safe: credits are idempotent. */
@@ -64,7 +66,11 @@ interface IndexerCheckpoint {
   lastScannedHash?: string;
 }
 
-async function processTreasury(treasuryId: string, signal: AbortSignal): Promise<string | void> {
+async function processTreasury(
+  treasuryId: string,
+  signal: AbortSignal,
+  deadline: number,
+): Promise<string | void> {
   // Treasury state must exist before credits can land; if it does not, skip
   // WITHOUT advancing the checkpoint so nothing is ever missed.
   try {
@@ -75,7 +81,6 @@ async function processTreasury(treasuryId: string, signal: AbortSignal): Promise
 
   assertWorkerLease(signal);
   const wallet = await ensureTreasuryWallet(treasuryId, signal);
-  const treasuryAddress = wallet.address.toLowerCase();
 
   // Chain-id guard: asserted per run, never cached.
   const chainId = await client.getChainId();
@@ -118,14 +123,34 @@ async function processTreasury(treasuryId: string, signal: AbortSignal): Promise
     }
   }
 
-  const from = BigInt(checkpoint.lastScannedBlock) + 1n;
-  if (from > safeTip) return;
+  let from = BigInt(checkpoint.lastScannedBlock) + 1n;
+  const first = from;
+  let credited = 0;
+  while (from <= safeTip) {
+    const scanned = await scanWindow(treasuryId, wallet.address, from, safeTip, signal);
+    credited += scanned.credited;
+    from = scanned.to + 1n;
+    if (Date.now() >= deadline) break;
+  }
+  if (credited > 0) return `Credited ${credited} deposit(s) in blocks ${first}-${from - 1n}`;
+}
+
+/** Credits one window of blocks, then moves the checkpoint past it. */
+async function scanWindow(
+  treasuryId: string,
+  walletAddress: string,
+  from: bigint,
+  safeTip: bigint,
+  signal: AbortSignal,
+): Promise<{ to: bigint; credited: number }> {
+  assertWorkerLease(signal);
+  const treasuryAddress = walletAddress.toLowerCase();
   const to = safeTip - from >= MAX_BLOCKS_PER_RUN ? from + MAX_BLOCKS_PER_RUN - 1n : safeTip;
 
   const logs = await client.getLogs({
     address: USDC_ADDRESS,
     event: transferEvent,
-    args: { to: wallet.address as Address },
+    args: { to: walletAddress as Address },
     fromBlock: from,
     toBlock: to,
   });
@@ -209,16 +234,17 @@ async function processTreasury(treasuryId: string, signal: AbortSignal): Promise
     },
     signal,
   );
-  if (credited > 0) return `Credited ${credited} deposit(s) in blocks ${from}-${to}`;
+  return { to, credited };
 }
 
 async function runDepositIndexer(signal: AbortSignal): Promise<string | void> {
   const treasuries = await db.select({ id: treasuriesTable.id }).from(treasuriesTable);
   const summaries: string[] = [];
+  const deadline = Date.now() + CATCH_UP_BUDGET_MS;
   for (const treasury of treasuries) {
     try {
       assertWorkerLease(signal);
-      const summary = await processTreasury(treasury.id, signal);
+      const summary = await processTreasury(treasury.id, signal, deadline);
       if (summary) summaries.push(`${treasury.id}: ${summary}`);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

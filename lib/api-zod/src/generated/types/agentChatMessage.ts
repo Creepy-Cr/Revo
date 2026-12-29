@@ -11,7 +11,10 @@ export interface AgentChatMessage {
   /** Who wrote the message ("user" or "agent") */
   role: string;
   content: string;
-  /** Wallet of the operator who asked, when the question was sent while signed in */
+  /**
+     * Wallet of the operator who asked, when the question was sent while signed in
+     * @nullable
+     */
   wallet?: string | null;
   createdAt: string;
 }

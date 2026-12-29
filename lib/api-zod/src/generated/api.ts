@@ -12,11 +12,28 @@ import * as zod from 'zod';
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
-  "status": zod.string().describe('ok | degraded'),
+  "status": zod.string().describe('ok | degraded | down'),
   "checks": zod.object({
-  "database": zod.string().describe('ok | error'),
-  "market": zod.string().describe('ok | stale | unavailable'),
-  "chain": zod.string().describe('ok | stale | error')
+  "db": zod.object({
+  "connected": zod.boolean()
+}),
+  "rpc": zod.object({
+  "connected": zod.boolean()
+}),
+  "venue": zod.object({
+  "reachable": zod.boolean(),
+  "contractsDeployed": zod.boolean(),
+  "livePools": zod.number()
+}),
+  "worker": zod.object({
+  "status": zod.enum(['running', 'stalled', 'disabled'])
+}),
+  "ai": zod.object({
+  "configured": zod.boolean()
+}),
+  "alerts": zod.object({
+  "configured": zod.boolean()
+})
 })
 })
 
@@ -81,7 +98,7 @@ export const GetTreasuryDashboardResponse = zod.object({
   "percentage": zod.number(),
   "value": zod.number(),
   "tone": zod.string(),
-  "source": zod.string().describe('Where the balance came from. \"onchain\" is a live custody-wallet balance read from Arc. \"accounting\" means the chain could not be read and the figure is the deposit ledger\'s record instead. \"simulated\" is a drill overlay, which rewrites percentages and values without any asset moving. The UI must label these from this field rather than inferring from the symbol.'),
+  "source": zod.string().describe('Where the balance came from. "onchain" is a live custody-wallet balance read from Arc. "accounting" means the chain could not be read and the figure is the deposit ledger\'s record instead. "simulated" is a drill overlay, which rewrites percentages and values without any asset moving. The UI must label these from this field rather than inferring from the symbol.'),
   "tradable": zod.boolean().describe('Whether Revo can route a trade in this asset on Arc'),
   "units": zod.number().describe('Token units held, as opposed to their dollar value'),
   "untradableReason": zod.string().optional().describe('Why the asset is held and priced but never traded')
@@ -96,7 +113,7 @@ export const GetTreasuryDashboardResponse = zod.object({
   "title": zod.string(),
   "detail": zod.string(),
   "status": zod.string(),
-  "kind": zod.enum(['onchain', 'simulated', 'system']).describe('How this event relates to real money movement. \"onchain\" means a real Arc transaction settled. \"simulated\" means internal accounting only, with no protocol swap and no transaction. \"system\" means a governance or control event that moves no funds. Consumers should use this field rather than parsing the title.'),
+  "kind": zod.enum(['onchain', 'simulated', 'system']).describe('How this event relates to real money movement. "onchain" means a real Arc transaction settled. "simulated" means internal accounting only, with no protocol swap and no transaction. "system" means a governance or control event that moves no funds. Consumers should use this field rather than parsing the title.'),
   "txHash": zod.string().nullish().describe('Arc transaction this event reports on, when there is one.'),
   "explorerTxUrl": zod.string().nullish().describe('Block-explorer link for txHash, when there is one.')
 })),
@@ -130,7 +147,7 @@ export const ListSignalsResponseItem = zod.object({
   "detail": zod.string(),
   "components": zod.array(zod.object({
   "source": zod.string().describe('The upstream data source this component was computed from'),
-  "label": zod.string().describe('Short human label, e.g. \"Dev activity\"'),
+  "label": zod.string().describe('Short human label, e.g. "Dev activity"'),
   "score": zod.number().describe('Signed contribution from -100 (bearish) to +100 (bullish)'),
   "weight": zod.number().describe('Weight of this component in the composite score (0..1, weights sum to 1)'),
   "detail": zod.string().describe('The actual observation backing this component score')
@@ -146,7 +163,7 @@ export const ListTreasuryProposalsResponseItem = zod.object({
   "id": zod.string(),
   "title": zod.string(),
   "summary": zod.string(),
-  "status": zod.string().describe('pending | approved | executed | rejected | simulation-ready (legacy, treated as pending). \"approved\" means the operator accepted the proposal and its swap is settling or its outcome is unresolved - the money has NOT been confirmed moved. \"executed\" means the rebalance swap confirmed on Arc, and for any proposal carrying targetAllocations that implies executionTxHash is set. Not modelled as an enum: the in-memory safety drill shares this shape and reports its own display-only phases (PENDING, EXECUTING, EXECUTED) that belong to no real proposal and cannot be approved.'),
+  "status": zod.string().describe('pending | approved | executed | rejected | simulation-ready (legacy, treated as pending). "approved" means the operator accepted the proposal and its swap is settling or its outcome is unresolved - the money has NOT been confirmed moved. "executed" means the rebalance swap confirmed on Arc, and for any proposal carrying targetAllocations that implies executionTxHash is set. Not modelled as an enum: the in-memory safety drill shares this shape and reports its own display-only phases (PENDING, EXECUTING, EXECUTED) that belong to no real proposal and cannot be approved.'),
   "createdAt": zod.string(),
   "action": zod.string(),
   "safetyChecks": zod.array(zod.string()),
@@ -156,7 +173,7 @@ export const ListTreasuryProposalsResponseItem = zod.object({
   "symbol": zod.string(),
   "percentage": zod.number()
 })).nullish(),
-  "executionTxHash": zod.string().nullish().describe('Arc transaction hash of the swap settling this rebalance. Written immediately before the swap is broadcast, so a proposal with allocation targets can never read \"executed\" without one, and an \"approved\" proposal with no hash means no swap was ever sent.'),
+  "executionTxHash": zod.string().nullish().describe('Arc transaction hash of the swap settling this rebalance. Written immediately before the swap is broadcast, so a proposal with allocation targets can never read "executed" without one, and an "approved" proposal with no hash means no swap was ever sent.'),
   "explorerTxUrl": zod.string().nullish().describe('Block-explorer link for executionTxHash, when there is one.'),
   "decidedAt": zod.string().nullish()
 })
@@ -272,7 +289,7 @@ export const rejectTreasuryPolicyBodyReasonMax = 500;
 
 
 export const RejectTreasuryPolicyBody = zod.object({
-  "reason": zod.string().max(rejectTreasuryPolicyBodyReasonMax).optional().describe('Why the draft\/proposal was rejected; stored in the audit log')
+  "reason": zod.string().max(rejectTreasuryPolicyBodyReasonMax).optional().describe('Why the draft/proposal was rejected; stored in the audit log')
 })
 
 export const RejectTreasuryPolicyResponse = zod.object({
@@ -304,7 +321,7 @@ export const ApproveTreasuryProposalResponse = zod.object({
   "id": zod.string(),
   "title": zod.string(),
   "summary": zod.string(),
-  "status": zod.string().describe('pending | approved | executed | rejected | simulation-ready (legacy, treated as pending). \"approved\" means the operator accepted the proposal and its swap is settling or its outcome is unresolved - the money has NOT been confirmed moved. \"executed\" means the rebalance swap confirmed on Arc, and for any proposal carrying targetAllocations that implies executionTxHash is set. Not modelled as an enum: the in-memory safety drill shares this shape and reports its own display-only phases (PENDING, EXECUTING, EXECUTED) that belong to no real proposal and cannot be approved.'),
+  "status": zod.string().describe('pending | approved | executed | rejected | simulation-ready (legacy, treated as pending). "approved" means the operator accepted the proposal and its swap is settling or its outcome is unresolved - the money has NOT been confirmed moved. "executed" means the rebalance swap confirmed on Arc, and for any proposal carrying targetAllocations that implies executionTxHash is set. Not modelled as an enum: the in-memory safety drill shares this shape and reports its own display-only phases (PENDING, EXECUTING, EXECUTED) that belong to no real proposal and cannot be approved.'),
   "createdAt": zod.string(),
   "action": zod.string(),
   "safetyChecks": zod.array(zod.string()),
@@ -314,7 +331,7 @@ export const ApproveTreasuryProposalResponse = zod.object({
   "symbol": zod.string(),
   "percentage": zod.number()
 })).nullish(),
-  "executionTxHash": zod.string().nullish().describe('Arc transaction hash of the swap settling this rebalance. Written immediately before the swap is broadcast, so a proposal with allocation targets can never read \"executed\" without one, and an \"approved\" proposal with no hash means no swap was ever sent.'),
+  "executionTxHash": zod.string().nullish().describe('Arc transaction hash of the swap settling this rebalance. Written immediately before the swap is broadcast, so a proposal with allocation targets can never read "executed" without one, and an "approved" proposal with no hash means no swap was ever sent.'),
   "explorerTxUrl": zod.string().nullish().describe('Block-explorer link for executionTxHash, when there is one.'),
   "decidedAt": zod.string().nullish()
 })
@@ -332,14 +349,14 @@ export const rejectTreasuryProposalBodyReasonMax = 500;
 
 
 export const RejectTreasuryProposalBody = zod.object({
-  "reason": zod.string().max(rejectTreasuryProposalBodyReasonMax).optional().describe('Why the draft\/proposal was rejected; stored in the audit log')
+  "reason": zod.string().max(rejectTreasuryProposalBodyReasonMax).optional().describe('Why the draft/proposal was rejected; stored in the audit log')
 })
 
 export const RejectTreasuryProposalResponse = zod.object({
   "id": zod.string(),
   "title": zod.string(),
   "summary": zod.string(),
-  "status": zod.string().describe('pending | approved | executed | rejected | simulation-ready (legacy, treated as pending). \"approved\" means the operator accepted the proposal and its swap is settling or its outcome is unresolved - the money has NOT been confirmed moved. \"executed\" means the rebalance swap confirmed on Arc, and for any proposal carrying targetAllocations that implies executionTxHash is set. Not modelled as an enum: the in-memory safety drill shares this shape and reports its own display-only phases (PENDING, EXECUTING, EXECUTED) that belong to no real proposal and cannot be approved.'),
+  "status": zod.string().describe('pending | approved | executed | rejected | simulation-ready (legacy, treated as pending). "approved" means the operator accepted the proposal and its swap is settling or its outcome is unresolved - the money has NOT been confirmed moved. "executed" means the rebalance swap confirmed on Arc, and for any proposal carrying targetAllocations that implies executionTxHash is set. Not modelled as an enum: the in-memory safety drill shares this shape and reports its own display-only phases (PENDING, EXECUTING, EXECUTED) that belong to no real proposal and cannot be approved.'),
   "createdAt": zod.string(),
   "action": zod.string(),
   "safetyChecks": zod.array(zod.string()),
@@ -349,7 +366,7 @@ export const RejectTreasuryProposalResponse = zod.object({
   "symbol": zod.string(),
   "percentage": zod.number()
 })).nullish(),
-  "executionTxHash": zod.string().nullish().describe('Arc transaction hash of the swap settling this rebalance. Written immediately before the swap is broadcast, so a proposal with allocation targets can never read \"executed\" without one, and an \"approved\" proposal with no hash means no swap was ever sent.'),
+  "executionTxHash": zod.string().nullish().describe('Arc transaction hash of the swap settling this rebalance. Written immediately before the swap is broadcast, so a proposal with allocation targets can never read "executed" without one, and an "approved" proposal with no hash means no swap was ever sent.'),
   "explorerTxUrl": zod.string().nullish().describe('Block-explorer link for executionTxHash, when there is one.'),
   "decidedAt": zod.string().nullish()
 })
@@ -379,7 +396,7 @@ export const AskTreasuryAgentResponse = zod.object({
  */
 export const ListAgentChatMessagesResponseItem = zod.object({
   "id": zod.string(),
-  "role": zod.string().describe('Who wrote the message (\"user\" or \"agent\")'),
+  "role": zod.string().describe('Who wrote the message ("user" or "agent")'),
   "content": zod.string(),
   "wallet": zod.string().nullish().describe('Wallet of the operator who asked, when the question was sent while signed in'),
   "createdAt": zod.string()
@@ -464,7 +481,7 @@ export const GetTreasuryWalletPositionParams = zod.object({
 
 export const GetTreasuryWalletPositionResponse = zod.object({
   "address": zod.string(),
-  "netDepositedUsdc": zod.number().describe('Confirmed deposits minus confirmed\/pending withdrawals, never below zero'),
+  "netDepositedUsdc": zod.number().describe('Confirmed deposits minus confirmed/pending withdrawals, never below zero'),
   "withdrawableUsdc": zod.number().nullable().describe('Most this wallet can withdraw now. For the treasury\'s owner that is the USDC in custody less gas and what other depositors are owed, so it includes trading profit. For anyone else it is their net deposits. Null when Arc could not be read, which is not zero.'),
   "isOwner": zod.boolean().describe('Whether this wallet owns the treasury'),
   "owedToOthersUsdc": zod.number().nullable().describe('Net deposits of every other wallet, held back from the owner'),
@@ -1161,7 +1178,7 @@ export const ExitTreasuryToUsdcResponse = zod.object({
   "id": zod.string(),
   "title": zod.string(),
   "summary": zod.string(),
-  "status": zod.string().describe('pending | approved | executed | rejected | simulation-ready (legacy, treated as pending). \"approved\" means the operator accepted the proposal and its swap is settling or its outcome is unresolved - the money has NOT been confirmed moved. \"executed\" means the rebalance swap confirmed on Arc, and for any proposal carrying targetAllocations that implies executionTxHash is set. Not modelled as an enum: the in-memory safety drill shares this shape and reports its own display-only phases (PENDING, EXECUTING, EXECUTED) that belong to no real proposal and cannot be approved.'),
+  "status": zod.string().describe('pending | approved | executed | rejected | simulation-ready (legacy, treated as pending). "approved" means the operator accepted the proposal and its swap is settling or its outcome is unresolved - the money has NOT been confirmed moved. "executed" means the rebalance swap confirmed on Arc, and for any proposal carrying targetAllocations that implies executionTxHash is set. Not modelled as an enum: the in-memory safety drill shares this shape and reports its own display-only phases (PENDING, EXECUTING, EXECUTED) that belong to no real proposal and cannot be approved.'),
   "createdAt": zod.string(),
   "action": zod.string(),
   "safetyChecks": zod.array(zod.string()),
@@ -1171,7 +1188,7 @@ export const ExitTreasuryToUsdcResponse = zod.object({
   "symbol": zod.string(),
   "percentage": zod.number()
 })).nullish(),
-  "executionTxHash": zod.string().nullish().describe('Arc transaction hash of the swap settling this rebalance. Written immediately before the swap is broadcast, so a proposal with allocation targets can never read \"executed\" without one, and an \"approved\" proposal with no hash means no swap was ever sent.'),
+  "executionTxHash": zod.string().nullish().describe('Arc transaction hash of the swap settling this rebalance. Written immediately before the swap is broadcast, so a proposal with allocation targets can never read "executed" without one, and an "approved" proposal with no hash means no swap was ever sent.'),
   "explorerTxUrl": zod.string().nullish().describe('Block-explorer link for executionTxHash, when there is one.'),
   "decidedAt": zod.string().nullish()
 })
@@ -1275,7 +1292,7 @@ export const setEmergencyPauseBodyReasonMax = 300;
 
 export const SetEmergencyPauseBody = zod.object({
   "active": zod.boolean(),
-  "reason": zod.string().min(setEmergencyPauseBodyReasonMin).max(setEmergencyPauseBodyReasonMax).describe('Why the pause is being activated\/deactivated (audited)')
+  "reason": zod.string().min(setEmergencyPauseBodyReasonMin).max(setEmergencyPauseBodyReasonMax).describe('Why the pause is being activated/deactivated (audited)')
 })
 
 export const SetEmergencyPauseResponse = zod.object({
@@ -1391,7 +1408,7 @@ export const ListOperatorsResponse = zod.array(ListOperatorsResponseItem)
 
 
 /**
- * @summary Add an operator or change their role (admin only, recent sign-in required)
+ * @summary Change a member's role (admin only, recent sign-in required)
  */
 export const SetOperatorRoleParams = zod.object({
   "wallet": zod.coerce.string()
@@ -1424,7 +1441,7 @@ export const GetTreasurySwapVenueResponse = zod.object({
   "contractsDeployed": zod.boolean().describe('Whether the PoolManager, quoter, UniversalRouter and Permit2 all have code on Arc'),
   "blockNumber": zod.string().nullable().describe('Arc block height at the time of the check'),
   "livePools": zod.array(zod.object({
-  "pair": zod.string().describe('The pool\'s pair, always against USDC, for example \"EURC\/USDC\"'),
+  "pair": zod.string().describe('The pool\'s pair, always against USDC, for example "EURC/USDC"'),
   "poolId": zod.string(),
   "feeTier": zod.number(),
   "tickSpacing": zod.number(),
@@ -1458,7 +1475,7 @@ export const GetTreasurySwapVenueResponse = zod.object({
 export const QuoteTreasurySwapBody = zod.object({
   "inputSymbol": zod.string(),
   "outputSymbol": zod.string(),
-  "amount": zod.string().describe('Human decimal amount of the input token, for example \"12.5\"')
+  "amount": zod.string().describe('Human decimal amount of the input token, for example "12.5"')
 })
 
 export const QuoteTreasurySwapResponse = zod.object({

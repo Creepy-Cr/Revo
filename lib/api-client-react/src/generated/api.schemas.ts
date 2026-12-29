@@ -5,17 +5,52 @@
  * Revo Treasury API (Arc mainnet)
  * OpenAPI spec version: 0.1.0
  */
+export type HealthStatusChecksDb = {
+  connected: boolean;
+};
+
+export type HealthStatusChecksRpc = {
+  connected: boolean;
+};
+
+export type HealthStatusChecksVenue = {
+  reachable: boolean;
+  contractsDeployed: boolean;
+  livePools: number;
+};
+
+export type HealthStatusChecksWorkerStatus = typeof HealthStatusChecksWorkerStatus[keyof typeof HealthStatusChecksWorkerStatus];
+
+
+export const HealthStatusChecksWorkerStatus = {
+  running: 'running',
+  stalled: 'stalled',
+  disabled: 'disabled',
+} as const;
+
+export type HealthStatusChecksWorker = {
+  status: HealthStatusChecksWorkerStatus;
+};
+
+export type HealthStatusChecksAi = {
+  configured: boolean;
+};
+
+export type HealthStatusChecksAlerts = {
+  configured: boolean;
+};
+
 export type HealthStatusChecks = {
-  /** ok | error */
-  database: string;
-  /** ok | stale | unavailable */
-  market: string;
-  /** ok | stale | error */
-  chain: string;
+  db: HealthStatusChecksDb;
+  rpc: HealthStatusChecksRpc;
+  venue: HealthStatusChecksVenue;
+  worker: HealthStatusChecksWorker;
+  ai: HealthStatusChecksAi;
+  alerts: HealthStatusChecksAlerts;
 };
 
 export interface HealthStatus {
-  /** ok | degraded */
+  /** ok | degraded | down */
   status: string;
   checks: HealthStatusChecks;
 }
@@ -179,7 +214,10 @@ export interface SignalComponent {
 
 export interface Signal {
   id: string;
-  /** The treasury token this signal is about. Always a symbol the treasury can actually hold on Arc, so an operator is never shown a position they cannot take. Absent when the signal is not scoped to a token at all, such as community sentiment, which is about the DAO rather than a holding - those signals report no asset instead of inventing a ticker for one. */
+  /**
+     * The treasury token this signal is about. Always a symbol the treasury can actually hold on Arc, so an operator is never shown a position they cannot take. Absent when the signal is not scoped to a token at all, such as community sentiment, which is about the DAO rather than a holding - those signals report no asset instead of inventing a ticker for one.
+     * @nullable
+     */
   asset?: string | null;
   /** Composite 0-100 score derived from the weighted component scores */
   score: number;
@@ -513,14 +551,21 @@ export interface AgentAnswer {
 export interface AuditEvent {
   seq: number;
   time: string;
+  /** @nullable */
   actorWallet?: string | null;
+  /** @nullable */
   actorRole?: string | null;
   action: string;
+  /** @nullable */
   resourceId?: string | null;
   /** ok, denied, failed, or refused (a custody policy refusal; nothing was signed) */
   result: string;
+  /** @nullable */
   reason?: string | null;
-  /** JSON-encoded event detail, exactly as hashed into the chain */
+  /**
+     * JSON-encoded event detail, exactly as hashed into the chain
+     * @nullable
+     */
   detail?: string | null;
   prevHash: string;
   hash: string;
@@ -529,7 +574,10 @@ export interface AuditEvent {
 export interface AuditExport {
   /** True when the whole hash chain verified at export time */
   verified: boolean;
-  /** First sequence number where verification failed, if any */
+  /**
+     * First sequence number where verification failed, if any
+     * @nullable
+     */
   brokenAtSeq: number | null;
   exportedAt: string;
   events: AuditEvent[];
@@ -543,8 +591,12 @@ export interface AlertItem {
   kind: string;
   title: string;
   detail: string;
-  /** JSON-encoded structured context for the alert */
+  /**
+     * JSON-encoded structured context for the alert
+     * @nullable
+     */
   data?: string | null;
+  /** @nullable */
   acknowledgedAt: string | null;
 }
 
@@ -553,7 +605,10 @@ export interface AgentChatMessage {
   /** Who wrote the message ("user" or "agent") */
   role: string;
   content: string;
-  /** Wallet of the operator who asked, when the question was sent while signed in */
+  /**
+     * Wallet of the operator who asked, when the question was sent while signed in
+     * @nullable
+     */
   wallet?: string | null;
   createdAt: string;
 }

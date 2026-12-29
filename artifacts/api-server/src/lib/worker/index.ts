@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { db, pool, workerStateTable } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
+import { markWorkerRound, markWorkerStopped, startJobDeadline } from "./heartbeat";
 import { logger } from "../logger";
 import { FOUNDING_TREASURY_ID } from "../auth";
 import { depositIndexerJob } from "./deposit-indexer";
@@ -118,7 +119,18 @@ async function runWithLeaseHeartbeat(job: WorkerJob): Promise<string | void> {
       });
   }, Math.floor(LEASE_TTL_MS / 3));
   heartbeat.unref();
-  const lockClient = await pool.connect();
+  const clearDeadline = startJobDeadline(() => {
+    logger.fatal({ job: job.name, instanceId }, "Worker job never finished; restarting");
+    process.exit(1);
+  });
+  const stopTimers = () => {
+    clearInterval(heartbeat);
+    clearDeadline();
+  };
+  const lockClient = await pool.connect().catch((error: unknown) => {
+    stopTimers();
+    throw error;
+  });
   const onFenceConnectionError = (err: Error) => {
     controller.abort(new Error("Worker advisory fence connection lost"));
     logger.error({ job: job.name, err }, "Worker advisory fence connection failed");
@@ -147,6 +159,7 @@ async function runWithLeaseHeartbeat(job: WorkerJob): Promise<string | void> {
       )
       .catch(() => undefined);
     lockClient.release();
+    clearDeadline();
   }
 }
 
@@ -272,12 +285,14 @@ async function tick(): Promise<void> {
     logger.warn({ err: error }, "Worker tick failed");
   } finally {
     ticking = false;
+    if (!stopped) markWorkerRound();
   }
 }
 
 export function startWorker(): void {
   if (timer) return;
   stopped = false;
+  markWorkerRound();
   const beginTick = () => {
     if (activeTick) return;
     activeTick = tick().finally(() => {
@@ -294,6 +309,7 @@ export function startWorker(): void {
 
 export async function stopWorker(): Promise<void> {
   stopped = true;
+  markWorkerStopped();
   if (timer) {
     clearInterval(timer);
     timer = null;

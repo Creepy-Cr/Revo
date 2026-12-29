@@ -9,6 +9,7 @@ vi.mock("@workspace/db", () => ({ db: { execute } }));
 vi.mock("../lib/chain", () => ({ getChainStatus }));
 vi.mock("../lib/uniswap-v4", () => ({ checkVenue }));
 
+const { markWorkerRound, markWorkerStopped } = await import("../lib/worker/heartbeat");
 const { default: healthRouter, resetHealthCache } = await import("./health");
 
 let server: ReturnType<ReturnType<typeof express>["listen"]>;
@@ -59,6 +60,15 @@ async function health(): Promise<{ response: Response; body: any }> {
 }
 
 describe("/healthz", () => {
+  it("reports degraded, not down, when the worker stops finishing its rounds", async () => {
+    markWorkerRound(Date.now() - 60 * 60_000);
+    const { response, body } = await health();
+    markWorkerStopped();
+    expect(response.status).toBe(200);
+    expect(body.status).toBe("degraded");
+    expect(body.checks.worker.status).toBe("stalled");
+  });
+
   it("reports ok when required and optional dependencies are ready", async () => {
     const { response, body } = await health();
     expect(response.status).toBe(200);

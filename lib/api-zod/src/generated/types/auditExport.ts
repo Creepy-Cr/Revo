@@ -10,7 +10,10 @@ import type { AuditEvent } from './auditEvent';
 export interface AuditExport {
   /** True when the whole hash chain verified at export time */
   verified: boolean;
-  /** First sequence number where verification failed, if any */
+  /**
+     * First sequence number where verification failed, if any
+     * @nullable
+     */
   brokenAtSeq: number | null;
   exportedAt: string;
   events: AuditEvent[];

@@ -4,6 +4,7 @@ import { db } from "@workspace/db";
 import { getChainStatus } from "../lib/chain";
 import { checkVenue, type VenueStatus } from "../lib/uniswap-v4";
 import { alertWebhookUrl } from "../lib/alerts";
+import { workerStatus } from "../lib/worker/heartbeat";
 
 const router: IRouter = Router();
 const VENUE_TTL_MS = 30_000;
@@ -56,10 +57,11 @@ router.get("/healthz", async (_req, res) => {
       (process.env.AI_INTEGRATIONS_OPENAI_BASE_URL &&
         process.env.AI_INTEGRATIONS_OPENAI_API_KEY),
   );
+  const worker = workerStatus();
   const alertsConfigured = Boolean(alertWebhookUrl());
   const requiredHealthy = dbOk && chain.connected && venue.reachable && contractsDeployed;
   const degraded = requiredHealthy && (
-    venue.livePools.length === 0 || !aiConfigured || !alertsConfigured
+    venue.livePools.length === 0 || worker === "stalled" || !aiConfigured || !alertsConfigured
   );
   const status = !requiredHealthy ? "down" : degraded ? "degraded" : "ok";
 
@@ -80,6 +82,7 @@ router.get("/healthz", async (_req, res) => {
         contractsDeployed,
         livePools: venue.livePools.length,
       },
+      worker: { status: worker },
       ai: { configured: aiConfigured },
       alerts: { configured: alertsConfigured },
     },

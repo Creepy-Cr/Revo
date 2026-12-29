@@ -5,12 +5,18 @@
  * Revo Treasury API (Arc mainnet)
  * OpenAPI spec version: 0.1.0
  */
+import type { HealthStatusChecksAi } from './healthStatusChecksAi';
+import type { HealthStatusChecksAlerts } from './healthStatusChecksAlerts';
+import type { HealthStatusChecksDb } from './healthStatusChecksDb';
+import type { HealthStatusChecksRpc } from './healthStatusChecksRpc';
+import type { HealthStatusChecksVenue } from './healthStatusChecksVenue';
+import type { HealthStatusChecksWorker } from './healthStatusChecksWorker';
 
 export type HealthStatusChecks = {
-  /** ok | error */
-  database: string;
-  /** ok | stale | unavailable */
-  market: string;
-  /** ok | stale | error */
-  chain: string;
+  db: HealthStatusChecksDb;
+  rpc: HealthStatusChecksRpc;
+  venue: HealthStatusChecksVenue;
+  worker: HealthStatusChecksWorker;
+  ai: HealthStatusChecksAi;
+  alerts: HealthStatusChecksAlerts;
 };

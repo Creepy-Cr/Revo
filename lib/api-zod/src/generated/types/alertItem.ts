@@ -14,7 +14,11 @@ export interface AlertItem {
   kind: string;
   title: string;
   detail: string;
-  /** JSON-encoded structured context for the alert */
+  /**
+     * JSON-encoded structured context for the alert
+     * @nullable
+     */
   data?: string | null;
+  /** @nullable */
   acknowledgedAt: string | null;
 }

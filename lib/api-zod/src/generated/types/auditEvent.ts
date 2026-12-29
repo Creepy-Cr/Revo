@@ -9,14 +9,21 @@
 export interface AuditEvent {
   seq: number;
   time: string;
+  /** @nullable */
   actorWallet?: string | null;
+  /** @nullable */
   actorRole?: string | null;
   action: string;
+  /** @nullable */
   resourceId?: string | null;
   /** ok, denied, failed, or refused (a custody policy refusal; nothing was signed) */
   result: string;
+  /** @nullable */
   reason?: string | null;
-  /** JSON-encoded event detail, exactly as hashed into the chain */
+  /**
+     * JSON-encoded event detail, exactly as hashed into the chain
+     * @nullable
+     */
   detail?: string | null;
   prevHash: string;
   hash: string;

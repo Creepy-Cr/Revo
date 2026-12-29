@@ -697,20 +697,52 @@ components:
       properties:
         status:
           type: string
-          description: ok | degraded
+          description: ok | degraded | down
         checks:
           type: object
-          required: [database, market, chain]
+          required: [db, rpc, venue, worker, ai, alerts]
           properties:
-            database:
-              type: string
-              description: ok | error
-            market:
-              type: string
-              description: ok | stale | unavailable
-            chain:
-              type: string
-              description: ok | stale | error
+            db:
+              type: object
+              required: [connected]
+              properties:
+                connected:
+                  type: boolean
+            rpc:
+              type: object
+              required: [connected]
+              properties:
+                connected:
+                  type: boolean
+            venue:
+              type: object
+              required: [reachable, contractsDeployed, livePools]
+              properties:
+                reachable:
+                  type: boolean
+                contractsDeployed:
+                  type: boolean
+                livePools:
+                  type: number
+            worker:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [running, stalled, disabled]
+            ai:
+              type: object
+              required: [configured]
+              properties:
+                configured:
+                  type: boolean
+            alerts:
+              type: object
+              required: [configured]
+              properties:
+                configured:
+                  type: boolean
       required:
         - status
         - checks
