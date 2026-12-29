@@ -24,6 +24,8 @@ import type {
   AgentChatMessage,
   AgentQuestionInput,
   AlertItem,
+  AppConnection,
+  ApproveConnection200,
   AuditExport,
   AuthChallenge,
   AuthSession,
@@ -31,6 +33,7 @@ import type {
   AutoInvestStopInput,
   ChainParams,
   ChainStatus,
+  ConnectionDecision,
   CrosschainBalance,
   DecisionReason,
   DepositClaim,
@@ -2448,6 +2451,224 @@ export function useGetAuthSession<TData = Awaited<ReturnType<typeof getAuthSessi
 
 
 
+
+export const getListConnectionsUrl = () => {
+
+
+
+
+  return `/api/connections`
+}
+
+/**
+ * @summary Assistants connected to the signed-in wallet's treasury
+ */
+export const listConnections = async ( options?: Parameters<typeof customFetch>[1]): Promise<AppConnection[]> => {
+
+  return customFetch<AppConnection[]>(getListConnectionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListConnectionsQueryKey = () => {
+    return [
+    `/api/connections`
+    ] as const;
+    }
+
+
+export const getListConnectionsQueryOptions = <TData = Awaited<ReturnType<typeof listConnections>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listConnections>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListConnectionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listConnections>>> = ({ signal }) => listConnections({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listConnections>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListConnectionsQueryResult = NonNullable<Awaited<ReturnType<typeof listConnections>>>
+export type ListConnectionsQueryError = ErrorType<unknown>
+
+
+/** @summary Assistants connected to the signed-in wallet's treasury */
+export function useListConnections<TData = Awaited<ReturnType<typeof listConnections>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listConnections>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListConnectionsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getApproveConnectionUrl = () => {
+
+
+
+
+  return `/api/connections`
+}
+
+/**
+ * @summary Answer an assistant's request to connect
+ */
+export const approveConnection = async (connectionDecision: ConnectionDecision, options?: Parameters<typeof customFetch>[1]): Promise<ApproveConnection200> => {
+
+  return customFetch<ApproveConnection200>(getApproveConnectionUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(connectionDecision)
+  }
+);}
+
+
+
+
+
+export const getApproveConnectionMutationKey = () => ['approveConnection'] as const;
+
+export const getApproveConnectionMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveConnection>>, TError,ApproveConnectionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveConnection>>, TError,ApproveConnectionMutationVariables, TContext> => {
+
+const mutationKey = getApproveConnectionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveConnection>>, ApproveConnectionMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  approveConnection(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveConnectionMutationResult = NonNullable<Awaited<ReturnType<typeof approveConnection>>>
+    export type ApproveConnectionMutationBody = BodyType<ConnectionDecision>
+    export type ApproveConnectionMutationError = ErrorType<unknown>
+    export type ApproveConnectionMutationVariables = {data: BodyType<ConnectionDecision>}
+
+    /** @summary Answer an assistant's request to connect */
+export const useApproveConnection = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveConnection>>, TError,ApproveConnectionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof approveConnection>>,
+        TError,
+        ApproveConnectionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApproveConnectionMutationOptions(options));
+    }
+
+export const getDisconnectAppUrl = (connectionId: string,) => {
+
+
+
+
+  return `/api/connections/${connectionId}`
+}
+
+/**
+ * @summary End a connection; its tokens stop working at once
+ */
+export const disconnectApp = async (connectionId: string, options?: Parameters<typeof customFetch>[1]): Promise<AppConnection[]> => {
+
+  return customFetch<AppConnection[]>(getDisconnectAppUrl(connectionId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDisconnectAppMutationKey = () => ['disconnectApp'] as const;
+
+export const getDisconnectAppMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof disconnectApp>>, TError,DisconnectAppMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof disconnectApp>>, TError,DisconnectAppMutationVariables, TContext> => {
+
+const mutationKey = getDisconnectAppMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof disconnectApp>>, DisconnectAppMutationVariables> = (props) => {
+          const {connectionId} = props ?? {};
+
+          return  disconnectApp(connectionId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DisconnectAppMutationResult = NonNullable<Awaited<ReturnType<typeof disconnectApp>>>
+
+    export type DisconnectAppMutationError = ErrorType<unknown>
+    export type DisconnectAppMutationVariables = {connectionId: string}
+
+    /** @summary End a connection; its tokens stop working at once */
+export const useDisconnectApp = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof disconnectApp>>, TError,DisconnectAppMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof disconnectApp>>,
+        TError,
+        DisconnectAppMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDisconnectAppMutationOptions(options));
+    }
 
 export const getGetSecurityStatusUrl = () => {
 

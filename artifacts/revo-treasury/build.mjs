@@ -64,7 +64,7 @@ try {
 
   // Explicit files keep the authenticated console client-only and prevent the
   // prerendered homepage from being used as its SPA fallback document.
-  for (const route of ['/app', '/dashboard']) {
+  for (const route of ['/app', '/connect', '/dashboard']) {
     const html = withRouteDocument(clientShell, PAGE_METADATA[route], '', undefined, true);
     await writeRouteFile(route, html);
   }

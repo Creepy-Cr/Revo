@@ -23,6 +23,7 @@ import { AuthProvider, useAuthContext } from '@/components/console/auth-context'
 import { AccessGate } from '@/components/console/access-gate';
 import { WalletConnectButton } from '@/components/console/wallet-connect-button';
 import { EmergencyPauseBanner } from '@/components/console/emergency-pause-banner';
+import { ConnectionsCard } from '@/components/console/connections-card';
 import { SecurityPanel } from '@/components/console/security-panel';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import * as Dialog from '@radix-ui/react-dialog';
@@ -278,8 +279,9 @@ function ConsoleShell() {
                       )}
 
                       {activeView === 'system' && (
-                        <div className="max-w-2xl mx-auto w-full pt-4">
+                        <div className="max-w-2xl mx-auto w-full pt-4 flex flex-col gap-6">
                           <SecurityPanel />
+                          <ConnectionsCard />
                         </div>
                       )}
                     </div>

@@ -18,7 +18,7 @@ if (rawApiOrigin) {
   apiOrigin = url.origin;
 }
 
-const pageRoutes = ['docs', 'privacy', 'terms', 'risk', 'app', 'dashboard'];
+const pageRoutes = ['docs', 'privacy', 'terms', 'risk', 'app', 'connect', 'dashboard'];
 
 export const config = {
   framework: null,
@@ -44,7 +44,16 @@ export const config = {
   ],
   rewrites: [
     ...(apiOrigin
-      ? [{ source: '/api/:path*', destination: `${apiOrigin}/api/:path*` }]
+      ? [
+          { source: '/api/:path*', destination: `${apiOrigin}/api/:path*` },
+          // Where Claude and ChatGPT look up how to sign in to /api/mcp.
+          ...['protected-resource', 'authorization-server'].flatMap((name) =>
+            ['', '/api/mcp'].map((suffix) => ({
+              source: `/.well-known/oauth-${name}${suffix}`,
+              destination: `${apiOrigin}/api/oauth/${name}`,
+            })),
+          ),
+        ]
       : []),
     ...pageRoutes.flatMap((page) => [
       { source: `/${page}`, destination: `/${page}.html` },

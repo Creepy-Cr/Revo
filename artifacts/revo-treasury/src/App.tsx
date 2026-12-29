@@ -19,6 +19,7 @@ import {
 
 const Landing = lazy(() => import('@/pages/landing'));
 const Console = lazy(() => import('@/pages/console'));
+const Connect = lazy(() => import('@/pages/connect'));
 const Docs = lazy(() => import('@/pages/docs'));
 const Privacy = lazy(() => import('@/pages/privacy'));
 const Terms = lazy(() => import('@/pages/terms'));
@@ -111,6 +112,7 @@ function Router() {
             <Route key={path} path={path} component={PUBLIC_PAGE_COMPONENTS[path]} />
           ))}
           <Route path="/app" component={Console} />
+          <Route path="/connect" component={Connect} />
           {/* Legacy alias kept so older links to the command center keep working */}
           <Route path="/dashboard" component={Console} />
           <Route component={NotFound} />

@@ -656,6 +656,30 @@ export interface AuthSession {
   sessionCreatedAt: string;
 }
 
+export interface AppConnection {
+  id: string;
+  app: string;
+  createdAt: string;
+  /** @nullable */
+  lastUsedAt: string | null;
+}
+
+export interface ConnectionDecision {
+  approve: boolean;
+  /** @maxLength 64 */
+  clientId: string;
+  /** @maxLength 512 */
+  redirectUri: string;
+  /** @maxLength 128 */
+  codeChallenge: string;
+  /** @maxLength 16 */
+  codeChallengeMethod: string;
+  /** @maxLength 4096 */
+  state?: string;
+  /** @maxLength 512 */
+  resource?: string;
+}
+
 export interface DecisionReason {
   /**
      * Why the draft/proposal was rejected; stored in the audit log
@@ -874,4 +898,8 @@ export interface SwapQuote {
   warnings: string[];
   quotedAt: string;
 }
+
+export type ApproveConnection200 = {
+  redirectTo: string;
+};
 

@@ -6,6 +6,8 @@ import treasuryWalletRouter from "./treasury-wallet";
 import treasuryCrosschainRouter from "./treasury-crosschain";
 import treasurySwapRouter from "./treasury-swap";
 import autoInvestRouter from "./auto-invest";
+import connectionsRouter from "./connections";
+import mcpRouter from "./mcp";
 import authRouter from "./auth";
 import securityRouter from "./security";
 
@@ -18,6 +20,8 @@ router.get("/", (_req, res) => {
 
 router.use(healthRouter);
 router.use(authRouter);
+router.use(connectionsRouter);
+router.use(mcpRouter);
 router.use(securityRouter);
 router.use(treasuryWalletRouter);
 router.use(treasuryCrosschainRouter);

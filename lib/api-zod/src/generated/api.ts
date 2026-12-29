@@ -1269,6 +1269,66 @@ export const GetAuthSessionResponse = zod.object({
 
 
 /**
+ * @summary Assistants connected to the signed-in wallet's treasury
+ */
+export const ListConnectionsResponseItem = zod.object({
+  "id": zod.string(),
+  "app": zod.string(),
+  "createdAt": zod.string(),
+  "lastUsedAt": zod.string().nullable()
+})
+export const ListConnectionsResponse = zod.array(ListConnectionsResponseItem)
+
+
+/**
+ * @summary Answer an assistant's request to connect
+ */
+export const approveConnectionBodyClientIdMax = 64;
+
+export const approveConnectionBodyRedirectUriMax = 512;
+
+export const approveConnectionBodyCodeChallengeMax = 128;
+
+export const approveConnectionBodyCodeChallengeMethodMax = 16;
+
+export const approveConnectionBodyStateMax = 4096;
+
+export const approveConnectionBodyResourceMax = 512;
+
+
+
+export const ApproveConnectionBody = zod.object({
+  "approve": zod.boolean(),
+  "clientId": zod.string().max(approveConnectionBodyClientIdMax),
+  "redirectUri": zod.string().max(approveConnectionBodyRedirectUriMax),
+  "codeChallenge": zod.string().max(approveConnectionBodyCodeChallengeMax),
+  "codeChallengeMethod": zod.string().max(approveConnectionBodyCodeChallengeMethodMax),
+  "state": zod.string().max(approveConnectionBodyStateMax).optional(),
+  "resource": zod.string().max(approveConnectionBodyResourceMax).optional()
+})
+
+export const ApproveConnectionResponse = zod.object({
+  "redirectTo": zod.string()
+})
+
+
+/**
+ * @summary End a connection; its tokens stop working at once
+ */
+export const DisconnectAppParams = zod.object({
+  "connectionId": zod.coerce.string()
+})
+
+export const DisconnectAppResponseItem = zod.object({
+  "id": zod.string(),
+  "app": zod.string(),
+  "createdAt": zod.string(),
+  "lastUsedAt": zod.string().nullable()
+})
+export const DisconnectAppResponse = zod.array(DisconnectAppResponseItem)
+
+
+/**
  * @summary Get the emergency pause state and persisted withdrawal limits
  */
 export const GetSecurityStatusResponse = zod.object({

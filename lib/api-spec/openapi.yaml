@@ -525,6 +525,61 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AuthSession"
+  /connections:
+    get:
+      operationId: listConnections
+      tags: [auth]
+      summary: Assistants connected to the signed-in wallet's treasury
+      responses:
+        "200":
+          description: Live connections, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AppConnection"
+    post:
+      operationId: approveConnection
+      tags: [auth]
+      summary: Answer an assistant's request to connect
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ConnectionDecision"
+      responses:
+        "200":
+          description: Where to send the browser next
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [redirectTo]
+                properties:
+                  redirectTo:
+                    type: string
+  /connections/{connectionId}:
+    delete:
+      operationId: disconnectApp
+      tags: [auth]
+      summary: End a connection; its tokens stop working at once
+      parameters:
+        - name: connectionId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Remaining connections
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AppConnection"
   /treasury/security:
     get:
       operationId: getSecurityStatus
@@ -1640,6 +1695,43 @@ components:
         sessionCreatedAt:
           type: string
           description: When this session was signed in - sensitive changes require a recent sign-in
+    AppConnection:
+      type: object
+      required: [id, app, createdAt, lastUsedAt]
+      properties:
+        id:
+          type: string
+        app:
+          type: string
+        createdAt:
+          type: string
+        lastUsedAt:
+          type: string
+          nullable: true
+    ConnectionDecision:
+      type: object
+      required: [approve, clientId, redirectUri, codeChallenge, codeChallengeMethod]
+      properties:
+        approve:
+          type: boolean
+        clientId:
+          type: string
+          maxLength: 64
+        redirectUri:
+          type: string
+          maxLength: 512
+        codeChallenge:
+          type: string
+          maxLength: 128
+        codeChallengeMethod:
+          type: string
+          maxLength: 16
+        state:
+          type: string
+          maxLength: 4096
+        resource:
+          type: string
+          maxLength: 512
     DecisionReason:
       type: object
       properties:

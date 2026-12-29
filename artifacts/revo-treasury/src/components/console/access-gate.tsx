@@ -11,7 +11,7 @@ import { shortAddress } from '@/lib/arc-wallet';
  * is fetched (or fetchable) behind it - every treasury endpoint is
  * tenant-scoped and auth-required on the server.
  */
-export function AccessGate() {
+export function AccessGate({ reason }: { reason?: string }) {
   const { wallet, openConnectModal } = useWalletContext();
   const { address, connecting, onArcChain, switchChain, chainReady } = wallet;
   const { signIn, isSigningIn } = useAuthContext();
@@ -110,8 +110,8 @@ export function AccessGate() {
             operator-gated.
           </h1>
           <p className="text-sm text-muted-foreground leading-relaxed mb-8 max-w-md">
-            Every treasury on Revo is private to the person who runs it. Sign in to open
-            yours; a first sign-in gets its own treasury on the spot.
+            {reason ??
+              'Every treasury on Revo is private to the person who runs it. Sign in to open yours; a first sign-in gets its own treasury on the spot.'}
           </p>
 
           {socialAvailable && !personal && (

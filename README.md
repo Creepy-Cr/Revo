@@ -191,6 +191,14 @@ re-rendered with `pnpm --filter @workspace/scripts run render-architecture`.
 - Turning it on needs an admin with a fresh sign-in. The pause, Safe and Managed mode all stop it.
   Limits are targets, not guarantees: a fast fall, a refused sale or an outage can exceed them
 
+**Claude and ChatGPT**
+- An MCP server at `/api/mcp`. Add `https://therevo.xyz/api/mcp` as a custom connector, sign in to
+  Revo and approve; System shows what is connected and disconnects it at once
+- An assistant can read the treasury, write an Auto Invest draft and turn Auto Invest off. It cannot
+  turn Auto Invest on, trade, withdraw or change a setting, whatever it is told
+- OAuth 2.1 with PKCE. Only Claude's and ChatGPT's own callback addresses are accepted, tokens are
+  stored as hashes, and the operator's role is checked again on every call
+
 **Deterministic policy engine**
 - Allocation caps 5 to 35% per sleeve, liquid reserve 25 to 80%, max drawdown 5 to 30%
 - Risk sleeve sized by risk tolerance (4, 10 or 16%), split across EURC, syrupUSDC, cirBTC and
@@ -248,6 +256,7 @@ lifting the pause both require a session that is less than 15 minutes old.
 │   ├── api-zod/              Generated Zod schemas shared by server and client
 │   ├── api-client-react/     Generated React Query client
 │   ├── db/                   Drizzle ORM schema and PostgreSQL connection
+├── ops/                      Nightly database backup (Railway cron service)
 ├── scripts/                  Maintenance scripts (architecture diagram render, post-merge setup)
 └── docs/                     Architecture write-up, diagram source and README assets
 ```
@@ -260,7 +269,7 @@ generated from it.
 
 ### Prerequisites
 
-- Node 22 (20.19 or newer also works) and pnpm 10
+- Node 24 and pnpm 10
 - Linux x64, or WSL on Windows. The lockfile pins native binaries to Linux x64 because that is
   what the hosted environment runs; on macOS or ARM, remove the platform `overrides` block in
   `pnpm-workspace.yaml` before `pnpm install` (see the note there)
@@ -357,8 +366,8 @@ The repository-root `vercel.mjs` builds **only the static web app** from
 Directory = repository root (`.`)**; leave the build and output settings on
 their repository defaults so `vercel.mjs` supplies them. The configuration
 installs dependencies with pnpm, builds the prerendered public pages and
-client-only console, and maps `/docs`, `/privacy`, `/terms`, `/risk`, `/app`
-and `/dashboard` (including trailing slashes) to the right HTML files.
+client-only console, and maps `/docs`, `/privacy`, `/terms`, `/risk`, `/app`,
+`/connect` and `/dashboard` (including trailing slashes) to the right HTML files.
 No `PORT` or `BASE_PATH` build variables are needed.
 
 For a **functional console**, run the existing Express API and its durable
@@ -367,8 +376,8 @@ worker on a persistent Node host with PostgreSQL. Do **not** deploy
 leases, on-chain reconciliation and in-flight settlement require a continuously
 running process. Set `REVO_API_ORIGIN` in the Vercel project's environment to
 the backend's **HTTPS origin only**, such as `https://api.example.com` (no
-`/api` suffix). At build time the Vercel config then rewrites `/api/*` to that
-backend, keeping browser requests and the HttpOnly session cookie same-origin.
+`/api` suffix). At build time the Vercel config then rewrites `/api/*`, and the
+`/.well-known/oauth-*` lookups Claude and ChatGPT make, to that backend, keeping browser requests and the HttpOnly session cookie same-origin.
 Without `REVO_API_ORIGIN`, the website and console shell deploy, but `/api/*`
 does not exist and wallet sign-in and live data will not work.
 

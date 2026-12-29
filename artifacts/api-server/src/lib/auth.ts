@@ -72,7 +72,7 @@ export function allowedOrigins(): string[] {
   return [...origins];
 }
 
-function primaryOrigin(): string {
+export function primaryOrigin(): string {
   const [first] = allowedOrigins();
   return first ?? "http://localhost";
 }

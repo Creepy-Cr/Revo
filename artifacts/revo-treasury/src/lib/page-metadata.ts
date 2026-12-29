@@ -27,6 +27,10 @@ export const PAGE_METADATA: Record<string, PageMetadata> = {
     description:
       'Operate an Arc mainnet treasury with wallet authentication, policy governance, security controls, and transparent activity.',
   },
+  '/connect': {
+    title: 'Connect an Assistant | Revo',
+    description: 'Choose whether Claude or ChatGPT may connect to your Revo treasury.',
+  },
   '/dashboard': {
     title: 'Treasury Console | Revo',
     description:
