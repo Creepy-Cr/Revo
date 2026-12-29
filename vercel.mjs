@@ -18,6 +18,18 @@ if (rawApiOrigin) {
   apiOrigin = url.origin;
 }
 
+// The console can move money with one click, so no other site may frame it.
+const securityHeaders = [
+  { key: 'X-Frame-Options', value: 'DENY' },
+  {
+    key: 'Content-Security-Policy',
+    value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'",
+  },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+];
+
 const pageRoutes = ['docs', 'privacy', 'terms', 'risk', 'app', 'dashboard'];
 
 export const config = {
@@ -25,6 +37,7 @@ export const config = {
   installCommand: 'pnpm install --frozen-lockfile',
   buildCommand: 'pnpm --filter @workspace/revo-treasury run build',
   outputDirectory: 'artifacts/revo-treasury/dist/public',
+  headers: [{ source: '/(.*)', headers: securityHeaders }],
   rewrites: [
     ...(apiOrigin
       ? [{ source: '/api/:path*', destination: `${apiOrigin}/api/:path*` }]
