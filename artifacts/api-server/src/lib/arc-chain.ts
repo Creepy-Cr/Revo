@@ -918,6 +918,33 @@ export function creditedByReceipt(
 }
 
 /**
+ * Net change this receipt made to `wallet`'s balance of `token`, in base
+ * units: everything transferred in minus everything transferred out. Gas is
+ * not a transfer and is not included.
+ *
+ * Null means the logs could not be parsed, never that nothing moved.
+ */
+export function netTransferByReceipt(
+  receipt: Pick<ConfirmedReceipt, "logs">,
+  token: Address,
+  wallet: string,
+): bigint | null {
+  const owner = wallet.toLowerCase();
+  const contract = token.toLowerCase();
+  try {
+    return parseEventLogs({ abi: erc20Abi, eventName: "Transfer", logs: receipt.logs })
+      .filter((log) => log.address.toLowerCase() === contract)
+      .reduce((net, log) => {
+        const credited = log.args.to.toLowerCase() === owner ? log.args.value : 0n;
+        const debited = log.args.from.toLowerCase() === owner ? log.args.value : 0n;
+        return net + credited - debited;
+      }, 0n);
+  } catch {
+    return null;
+  }
+}
+
+/**
  * What a confirmed transaction actually paid Arc in gas, in micro-USDC.
  *
  * Arc settles gas in USDC out of the sending wallet's own balance, so this is

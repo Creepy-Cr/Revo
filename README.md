@@ -168,7 +168,8 @@ Four planes, one database, no shared mutable state outside PostgreSQL:
 - Swaps allow at most 1% price impact, 2% reference-price deviation, 30 bps slippage and 10% of
   the pool's 2% depth. The deadline is 180 seconds, and exact-amount Permit2 approvals expire
   with the swap.
-- Ledger balances are reconciled against chain balances. A shortfall pauses execution.
+- Token balances are reconciled in units against deposits, withdrawals and swap receipts. Missing
+  tokens pause execution; a price move does not.
 
 The full write-up, including the custody model and what is real versus displayed, is in
 [`docs/architecture`](./docs/architecture/README.md). The diagram is maintained as SVG and

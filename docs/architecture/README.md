@@ -150,7 +150,8 @@ Solid edges are real transactions or decision paths. Dashed edges are read-only 
   slippage, at most 10% of the pool's 2% depth and a 180 second deadline. Stale prices are refused.
 - The emergency pause is re-checked at signing. Circle blocklist and token pause status are
   checked before signing. Rebalances are also subject to absolute USD caps per trade and per day.
-- Ledger balances are reconciled with chain balances, and any shortfall activates the pause.
+- Token balances are reconciled in units, not USD, against deposits, withdrawals and swap receipts.
+  Missing tokens activate the pause; a price move does not.
 - Withdrawal caps default to 25k per transaction, 50k per wallet per rolling 24 h and 100k
   global per rolling 24 h, and are admin-configurable.
 - The emergency pause blocks withdrawals, policy and proposal approvals and autonomous
