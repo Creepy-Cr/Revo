@@ -5,17 +5,36 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   check:
-    name: Install and typecheck
+    name: Typecheck, test and build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ci" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      # A throwaway database inside this job.
+      DATABASE_URL: postgres://ci:ci@127.0.0.1:5432/ci
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: pnpm/action-setup@v4
         with:
@@ -32,10 +51,15 @@ jobs:
       - name: Typecheck
         run: pnpm run typecheck
 
-      - name: Unit tests
-        # Integration tests need a real PostgreSQL database and Arc RPC access, so CI runs the
-        # pure unit suites only. Run the full suite locally with `pnpm run test`.
-        # DATABASE_URL is a placeholder: the db client only checks that it is set at import.
-        env:
-          DATABASE_URL: postgres://ci:ci@127.0.0.1:5432/ci
-        run: pnpm --filter @workspace/api-server exec vitest run --config vitest.ci.config.ts
+      - name: Apply the schema, then the migrations on top of it
+        run: |
+          pnpm --filter @workspace/db push
+          pnpm --filter @workspace/db run migrate
+
+      - name: Test
+        run: pnpm run test
+
+      - name: Build the API and the website
+        run: |
+          pnpm --filter @workspace/api-server run build
+          pnpm --filter @workspace/revo-treasury run build
