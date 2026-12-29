@@ -342,7 +342,7 @@ export function ConnectWalletModal({ isOpen, onClose }: { isOpen: boolean; onClo
 
                   <div className="pt-4 border-t border-white/[0.06]">
                     <p className="text-xs text-muted-foreground leading-relaxed text-center">
-                      This connects to Arc mainnet and can move real funds. Deposit USDC on Arc from an exchange or bridge.
+                      This connects to Arc mainnet and can move real funds. Get USDC into this wallet first; never send it from an exchange straight to the treasury.
                     </p>
                   </div>
                 </>

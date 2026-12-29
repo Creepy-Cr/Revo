@@ -99,6 +99,15 @@ const MANUAL_REVIEW_ALERT = "rebalance.manual-review";
  */
 const MAX_AUTONOMOUS_LEGS_PER_HOUR = 12;
 
+/**
+ * Marks the proposal an operator opens to sell every tradable holding into
+ * USDC. The operator authorised the whole exit when opening it, so its
+ * remaining legs settle without a further approval each, in any mode but
+ * Safe. It is the one plan that is allowed to sell a holding to zero alone.
+ */
+export const EXIT_COMMAND = "OPERATOR: exit to USDC";
+export const EXIT_TARGETS: AllocationTarget[] = [{ symbol: "USDC", percentage: 100 }];
+
 /** Proposal states that still lead to a swap, so a second draft would race them. */
 const OPEN_PROPOSAL_STATUSES = ["pending", "simulation-ready", "approved"];
 
@@ -192,6 +201,18 @@ async function draftFollowUp(
       policyName = policy.name;
     }
 
+    // An exit has no policy of its own. A policy approved while it was running
+    // is a newer decision about the same holdings, so the exit stops there.
+    const isExit = settled.command === EXIT_COMMAND;
+    if (isExit) {
+      const [newer] = await tx
+        .select({ id: policiesTable.id })
+        .from(policiesTable)
+        .where(and(eq(policiesTable.treasuryId, treasuryId), eq(policiesTable.status, "active")))
+        .limit(1);
+      if (newer) return { kind: "exit-replaced" as const };
+    }
+
     // A proposal without a policy is scoped to the whole treasury: any open
     // rebalance at all would race it.
     const policyScope = settled.policyId ? [eq(treasuryProposalsTable.policyId, settled.policyId)] : [];
@@ -213,9 +234,10 @@ async function draftFollowUp(
     const mode = await getMode(treasuryId, tx);
     if (remainder.kind === "unknown") {
       holdReason = "the engine could not confirm what is left to do, so it does not approve this itself";
-    } else if (mode !== "autonomous") {
-      holdReason = null;
+    } else if (isExit ? mode === "safe" : mode !== "autonomous") {
+      holdReason = isExit ? "Safe mode is on" : null;
     } else if (
+      !isExit &&
       remainder.leg.input.symbol !== "USDC" &&
       (targets.find((t) => t.symbol === remainder.leg.input.symbol)?.percentage ?? 0) <= 0
     ) {
@@ -236,18 +258,20 @@ async function draftFollowUp(
           ),
         );
       if (legs >= MAX_AUTONOMOUS_LEGS_PER_HOUR) {
-        holdReason = `Autonomous mode has already settled ${legs} swaps for this policy in the last hour, which is its limit for unattended continuation`;
+        holdReason = `${legs} swaps have already settled in the last hour, which is the limit for unattended continuation`;
       }
     }
-    const autonomous = mode === "autonomous" && holdReason === null;
+    const autonomous = (isExit || mode === "autonomous") && holdReason === null;
 
     const baseTitle = settled.title.replace(/ \(next leg\)$/, "");
     const summary =
       remainder.kind === "remaining"
         ? `Continues the rebalance the previous leg started: ${describeLeg(remainder.leg)}. Sized again from live balances when it settles. ${
             autonomous
-              ? "Auto-approved under Autonomous mode because it stays inside the active policy."
-              : mode === "autonomous"
+              ? isExit
+                ? "Approved as part of the exit an operator started."
+                : "Auto-approved under Autonomous mode because it stays inside the active policy."
+              : holdReason !== null
                 ? `Waiting for operator approval because ${holdReason}.`
                 : "Waiting for operator approval."
           }`
@@ -279,11 +303,14 @@ async function draftFollowUp(
       // unroutable targets roll the auto-approval back.
       await applyRebalance(tx, treasuryId, targets, quote);
     }
-    return { kind: "drafted" as const, proposal, autonomous, holdReason, mode };
+    return { kind: "drafted" as const, proposal, autonomous, holdReason, isExit };
   });
 
   if (outcome.kind === "policy-inactive") {
     return { proposal: null, note: "The policy this rebalance enforced is no longer active, so no follow-up was drafted." };
+  }
+  if (outcome.kind === "exit-replaced") {
+    return { proposal: null, note: "A policy was approved while this exit was running, so the exit stopped here." };
   }
   if (outcome.kind === "already-open") {
     return { proposal: null, note: "A rebalance for this policy is already waiting or settling, so no second one was drafted." };
@@ -292,13 +319,15 @@ async function draftFollowUp(
     startProposalSettlement(treasuryId, outcome.proposal, quote);
     return {
       proposal: outcome.proposal,
-      note: "A follow-up proposal has been drafted from live balances and auto-approved under Autonomous mode; it is settling now.",
+      note: outcome.isExit
+        ? "The next leg of the exit has been drafted from live balances and is settling now."
+        : "A follow-up proposal has been drafted from live balances and auto-approved under Autonomous mode; it is settling now.",
     };
   }
   return {
     proposal: outcome.proposal,
     note:
-      outcome.mode === "autonomous" && outcome.holdReason
+      outcome.holdReason
         ? `A follow-up proposal has been drafted from live balances and waits for operator approval, because ${outcome.holdReason}.`
         : "A follow-up proposal has been drafted from live balances and waits for operator approval.",
   };

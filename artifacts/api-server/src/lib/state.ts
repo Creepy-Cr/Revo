@@ -251,8 +251,10 @@ export async function computeDashboard(
         {
           symbol: "USDC",
           name: ALLOCATION_LABELS.USDC,
-          units: state.usdcUnits,
-          rawValue: state.usdcUnits * usdcPrice,
+          // Deposits minus withdrawals goes below zero once profit has been
+          // withdrawn; a balance never does.
+          units: Math.max(0, state.usdcUnits),
+          rawValue: Math.max(0, state.usdcUnits) * usdcPrice,
           tone: "cyan",
           source: "accounting",
           tradable: true,

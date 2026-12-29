@@ -436,7 +436,7 @@ export const requestTreasuryWithdrawalBodySignatureRegExp = new RegExp('^0x[0-9a
 
 
 export const RequestTreasuryWithdrawalBody = zod.object({
-  "address": zod.string().regex(requestTreasuryWithdrawalBodyAddressRegExp).describe('Destination wallet - must have a sufficient net deposited balance'),
+  "address": zod.string().regex(requestTreasuryWithdrawalBodyAddressRegExp).describe('Destination wallet - limited to its withdrawable balance'),
   "amountUsdc": zod.number().gt(requestTreasuryWithdrawalBodyAmountUsdcExclusiveMin).max(requestTreasuryWithdrawalBodyAmountUsdcMax),
   "issuedAt": zod.string().describe('ISO timestamp the authorization message was signed at (valid for 5 minutes)'),
   "signature": zod.string().regex(requestTreasuryWithdrawalBodySignatureRegExp).describe('EIP-191 personal_sign signature of the withdrawal authorization message, proving ownership of the destination wallet')
@@ -464,7 +464,10 @@ export const GetTreasuryWalletPositionParams = zod.object({
 
 export const GetTreasuryWalletPositionResponse = zod.object({
   "address": zod.string(),
-  "netDepositedUsdc": zod.number().describe('Confirmed deposits minus confirmed\/pending withdrawals - the amount this wallet can withdraw'),
+  "netDepositedUsdc": zod.number().describe('Confirmed deposits minus confirmed\/pending withdrawals, never below zero'),
+  "withdrawableUsdc": zod.number().nullable().describe('Most this wallet can withdraw now. For the treasury\'s owner that is the USDC in custody less gas and what other depositors are owed, so it includes trading profit. For anyone else it is their net deposits. Null when Arc could not be read, which is not zero.'),
+  "isOwner": zod.boolean().describe('Whether this wallet owns the treasury'),
+  "owedToOthersUsdc": zod.number().nullable().describe('Net deposits of every other wallet, held back from the owner'),
   "transfers": zod.array(zod.object({
   "id": zod.string(),
   "direction": zod.string().describe('deposit | withdrawal'),
@@ -498,6 +501,30 @@ export const GetTreasuryCrosschainBalanceResponse = zod.object({
   "stale": zod.boolean().describe('True when a refresh failed and a previous reading is being served'),
   "checkedAt": zod.coerce.date(),
   "error": zod.string().optional().describe('Why the reading is unavailable or stale')
+})
+
+
+/**
+ * Replaces the active policy, withdraws waiting proposals and starts settling one swap at a time. Returns as soon as the first leg is claimed; poll the proposals for the outcome.
+ * @summary Sell every tradable holding into USDC so it can be withdrawn
+ */
+export const ExitTreasuryToUsdcResponse = zod.object({
+  "id": zod.string(),
+  "title": zod.string(),
+  "summary": zod.string(),
+  "status": zod.string().describe('pending | approved | executed | rejected | simulation-ready (legacy, treated as pending). \"approved\" means the operator accepted the proposal and its swap is settling or its outcome is unresolved - the money has NOT been confirmed moved. \"executed\" means the rebalance swap confirmed on Arc, and for any proposal carrying targetAllocations that implies executionTxHash is set. Not modelled as an enum: the in-memory safety drill shares this shape and reports its own display-only phases (PENDING, EXECUTING, EXECUTED) that belong to no real proposal and cannot be approved.'),
+  "createdAt": zod.string(),
+  "action": zod.string(),
+  "safetyChecks": zod.array(zod.string()),
+  "command": zod.string(),
+  "policyId": zod.string().nullish(),
+  "targetAllocations": zod.array(zod.object({
+  "symbol": zod.string(),
+  "percentage": zod.number()
+})).nullish(),
+  "executionTxHash": zod.string().nullish().describe('Arc transaction hash of the swap settling this rebalance. Written immediately before the swap is broadcast, so a proposal with allocation targets can never read \"executed\" without one, and an \"approved\" proposal with no hash means no swap was ever sent.'),
+  "explorerTxUrl": zod.string().nullish().describe('Block-explorer link for executionTxHash, when there is one.'),
+  "decidedAt": zod.string().nullish()
 })
 
 

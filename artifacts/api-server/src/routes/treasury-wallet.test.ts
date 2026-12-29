@@ -93,6 +93,7 @@ vi.mock("../lib/arc-chain", async (importOriginal) => {
       activeCustodyOps -= 1;
     }),
     confirmTransfer: vi.fn(async () => {}),
+    gasReserveMicroUsdc: vi.fn(async () => 0n),
     getTransferReceiptStatus: vi.fn(async () => "unknown" as const),
     getTransferRecoveryStatus: vi.fn(async (hash: string) =>
       recoveryFixtures.get(hash) ?? "unknown" as const,
@@ -137,6 +138,19 @@ vi.mock("../lib/custody-policy", async (importOriginal) => {
     }),
   };
 });
+
+vi.mock("../lib/uncredited-deposits", () => ({ uncreditedDepositsMicro: vi.fn(async () => 0n) }));
+
+/** What custody holds on Arc, as the withdrawal limit reads it. */
+const custody = { usdcMicro: 1_000_000_000n, ok: true };
+vi.mock("../lib/holdings", () => ({
+  readCustodyHoldings: vi.fn(async () => ({
+    ok: custody.ok,
+    walletAddress: TREASURY_ADDRESS,
+    readAt: new Date().toISOString(),
+    holdings: custody.ok ? [{ symbol: "USDC", raw: custody.usdcMicro.toString() }] : [],
+  })),
+}));
 
 // Keep the activity feed clean - tests must not surface fake entries in the UI.
 vi.mock("../lib/state", async (importOriginal) => {

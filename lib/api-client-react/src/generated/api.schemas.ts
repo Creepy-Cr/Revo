@@ -356,8 +356,20 @@ export interface OnchainTransfer {
 
 export interface WalletPosition {
   address: string;
-  /** Confirmed deposits minus confirmed/pending withdrawals - the amount this wallet can withdraw */
+  /** Confirmed deposits minus confirmed/pending withdrawals, never below zero */
   netDepositedUsdc: number;
+  /**
+     * Most this wallet can withdraw now. For the treasury's owner that is the USDC in custody less gas and what other depositors are owed, so it includes trading profit. For anyone else it is their net deposits. Null when Arc could not be read, which is not zero.
+     * @nullable
+     */
+  withdrawableUsdc: number | null;
+  /** Whether this wallet owns the treasury */
+  isOwner: boolean;
+  /**
+     * Net deposits of every other wallet, held back from the owner
+     * @nullable
+     */
+  owedToOthersUsdc: number | null;
   transfers: OnchainTransfer[];
 }
 
@@ -371,7 +383,7 @@ export interface DepositClaim {
 
 export interface WithdrawalRequest {
   /**
-     * Destination wallet - must have a sufficient net deposited balance
+     * Destination wallet - limited to its withdrawable balance
      * @pattern ^0x[0-9a-fA-F]{40}$
      */
   address: string;

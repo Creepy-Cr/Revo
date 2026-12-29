@@ -11,7 +11,7 @@ export function TreasuryActivation({ onNavigate }: { onNavigate: (view: string) 
     {
       index: '01',
       title: 'Get USDC on Arc',
-      body: 'Transfer real USDC to Arc mainnet from a supported exchange or bridge.',
+      body: 'Send USDC to your own wallet on Arc mainnet, from an exchange or bridge. Never send it from an exchange straight to the treasury.',
       meta: 'ARC MAINNET / REAL FUNDS',
       action: (
         <a

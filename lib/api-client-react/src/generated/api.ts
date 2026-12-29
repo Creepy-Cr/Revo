@@ -1712,6 +1712,81 @@ export function useGetTreasuryCrosschainBalance<TData = Awaited<ReturnType<typeo
 
 
 
+export const getExitTreasuryToUsdcUrl = () => {
+
+
+
+
+  return `/api/treasury/exit`
+}
+
+/**
+ * Replaces the active policy, withdraws waiting proposals and starts settling one swap at a time. Returns as soon as the first leg is claimed; poll the proposals for the outcome.
+ * @summary Sell every tradable holding into USDC so it can be withdrawn
+ */
+export const exitTreasuryToUsdc = async ( options?: Parameters<typeof customFetch>[1]): Promise<TreasuryProposal> => {
+
+  return customFetch<TreasuryProposal>(getExitTreasuryToUsdcUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getExitTreasuryToUsdcMutationKey = () => ['exitTreasuryToUsdc'] as const;
+
+export const getExitTreasuryToUsdcMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exitTreasuryToUsdc>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof exitTreasuryToUsdc>>, TError,void, TContext> => {
+
+const mutationKey = getExitTreasuryToUsdcMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof exitTreasuryToUsdc>>, void> = () => {
+
+
+          return  exitTreasuryToUsdc(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ExitTreasuryToUsdcMutationResult = NonNullable<Awaited<ReturnType<typeof exitTreasuryToUsdc>>>
+
+    export type ExitTreasuryToUsdcMutationError = ErrorType<unknown>
+
+
+    /**
+ * @summary Sell every tradable holding into USDC so it can be withdrawn
+ */
+export const useExitTreasuryToUsdc = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exitTreasuryToUsdc>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof exitTreasuryToUsdc>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getExitTreasuryToUsdcMutationOptions(options));
+    }
+
 export const getGetTreasuryModeUrl = () => {
 
 

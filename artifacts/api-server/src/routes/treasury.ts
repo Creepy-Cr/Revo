@@ -12,6 +12,7 @@ import {
   ListSignalsResponse,
   ListTreasuryPoliciesResponse,
   ListTreasuryProposalsResponse,
+  ExitTreasuryToUsdcResponse,
   RejectTreasuryPolicyResponse,
   RejectTreasuryProposalResponse,
   ResetRiskDrillResponse,
@@ -49,7 +50,7 @@ import { ARC_TOKENS, tradableRiskTokens } from "../lib/arc-tokens";
 import { buildSignals } from "../lib/signals";
 import { applyRebalance, computeDashboard, loadState, logActivity } from "../lib/state";
 import { getMode, MODE_LABEL, type OperatingMode } from "../lib/operating-mode";
-import { startProposalSettlement } from "../lib/rebalance-settlement";
+import { EXIT_COMMAND, EXIT_TARGETS, startProposalSettlement } from "../lib/rebalance-settlement";
 import { EXPLORER_URL } from "../lib/arc-chain";
 
 const router: IRouter = Router();
@@ -1126,6 +1127,102 @@ router.post("/treasury/proposals/:proposalId/reject", requireOperator(["approver
   });
   req.log.info({ proposalId }, "Proposal rejected");
   res.json(RejectTreasuryProposalResponse.parse(serializeProposal(rejected)));
+});
+
+/**
+ * Sells every tradable holding into USDC so it can be withdrawn.
+ *
+ * No policy can express this: the smallest directional sleeve is 4%, so
+ * without a separate path the last of a treasury could never be cashed out.
+ * The exit replaces the active policy and any proposal still waiting, because
+ * leaving either in place would argue with it. The swaps themselves go
+ * through the ordinary settlement path and every guard on it.
+ */
+router.post("/treasury/exit", requireOperator(["approver"]), async (req, res): Promise<void> => {
+  const operator = req.operator!;
+  const treasuryId = operator.treasuryId;
+  try {
+    await loadState(treasuryId);
+  } catch (error) {
+    req.log.error({ err: error, treasuryId }, "Treasury state load failed");
+    res.status(503).json({ error: "Treasury state is temporarily unavailable." });
+    return;
+  }
+  const quote = await getMarketQuote();
+
+  const result = await db.transaction(async (tx) => {
+    await tx.execute(treasuryTransitionLock(treasuryId));
+    if ((await getMode(treasuryId, tx)) === "safe") {
+      return { error: "Safe mode is on: no swap may run. Switch to Managed or Autonomous, then exit." };
+    }
+    if ((await getSecurityControls(treasuryId, tx)).pauseActive) {
+      return { error: "Emergency pause is active. An admin must lift it before the treasury can exit to USDC." };
+    }
+    const [settling] = await tx
+      .select({ id: treasuryProposalsTable.id })
+      .from(treasuryProposalsTable)
+      .where(
+        and(
+          eq(treasuryProposalsTable.treasuryId, treasuryId),
+          inArray(treasuryProposalsTable.status, ["approved", "settled"]),
+        ),
+      )
+      .limit(1);
+    if (settling) return { error: "A swap is still settling. Try again once it finishes." };
+
+    const now = new Date();
+    await tx
+      .update(policiesTable)
+      .set({ status: "superseded" })
+      .where(and(eq(policiesTable.treasuryId, treasuryId), eq(policiesTable.status, "active")));
+    await tx
+      .update(treasuryProposalsTable)
+      .set({ status: "rejected", decidedAt: now })
+      .where(
+        and(
+          eq(treasuryProposalsTable.treasuryId, treasuryId),
+          inArray(treasuryProposalsTable.status, ACTIONABLE_PROPOSAL_STATUSES),
+        ),
+      );
+    const [proposal] = await tx
+      .insert(treasuryProposalsTable)
+      .values({
+        id: `revo-${randomUUID()}`,
+        treasuryId,
+        title: "Exit to USDC",
+        summary: "Sells every tradable holding into USDC, one swap at a time. Opened by an operator.",
+        status: "approved",
+        createdAt: now,
+        action: "Sell every tradable holding into USDC",
+        safetyChecks: [
+          "Every swap keeps the usual price, slippage, pool depth and USD limits",
+          "The active policy is replaced; nothing is bought back until a new policy is approved",
+        ],
+        command: EXIT_COMMAND,
+        policyId: null,
+        targetAllocations: EXIT_TARGETS,
+        decidedAt: now,
+      })
+      .returning();
+    await applyRebalance(tx, treasuryId, EXIT_TARGETS, quote);
+    return { proposal: proposal! };
+  });
+  if ("error" in result) {
+    res.status(409).json({ error: result.error });
+    return;
+  }
+
+  startProposalSettlement(treasuryId, result.proposal, quote);
+  await auditSafe({
+    action: "treasury.exit",
+    actorWallet: operator.wallet,
+    actorRole: operator.role,
+    sessionId: operator.sessionId,
+    treasuryId,
+    resourceId: result.proposal.id,
+    result: "ok",
+  });
+  res.status(202).json(ExitTreasuryToUsdcResponse.parse(serializeProposal(result.proposal)));
 });
 
 export default router;

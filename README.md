@@ -191,6 +191,8 @@ re-rendered with `pnpm --filter @workspace/scripts run render-architecture`.
 **Custody and settlement on Arc**
 - Per-treasury EOA, envelope-encrypted, never persisted in plaintext
 - Real USDC deposits and withdrawals with confirmation depth, reorg handling and refunds
+- The treasury owner can withdraw profit; every other depositor's net deposit is held back first
+- Exit to USDC: one action sells every tradable holding so it can be withdrawn
 - Real swaps through Uniswap v4, always with USDC on one side, with price impact and pool share limits, gas paid in USDC
 - Circle Gateway unified balance reads, per chain, through Circle App Kit
 

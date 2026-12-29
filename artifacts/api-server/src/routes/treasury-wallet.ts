@@ -49,6 +49,7 @@ import {
   treasuryTransitionLock,
 } from "../lib/security-controls";
 import { loadState, logActivity } from "../lib/state";
+import { netDepositsByWallet, readWithdrawalLimit } from "../lib/withdrawable";
 
 const router: IRouter = Router();
 
@@ -112,33 +113,6 @@ function publicChainError(error: ChainError): string {
     case "PAUSED":
       return error.message;
   }
-}
-
-/**
- * Net withdrawable balance for a wallet: confirmed deposits minus confirmed
- * AND pending withdrawals (pending withdrawals have already reserved units).
- */
-async function netDepositedMicro(
-  executor: Tx | typeof db,
-  treasuryId: string,
-  wallet: string,
-): Promise<bigint> {
-  const rows = await executor
-    .select()
-    .from(onchainTransfersTable)
-    .where(
-      and(
-        eq(onchainTransfersTable.treasuryId, treasuryId),
-        eq(onchainTransfersTable.wallet, wallet),
-      ),
-    );
-  let net = 0n;
-  for (const row of rows) {
-    const micro = toMicroUsdc(row.amountUsdc);
-    if (row.direction === "deposit" && row.status === "confirmed") net += micro;
-    if (row.direction === "withdrawal" && row.status !== "failed") net -= micro;
-  }
-  return net;
 }
 
 router.get("/treasury/wallet", requireOperator(), async (req, res): Promise<void> => {
@@ -384,12 +358,17 @@ router.get(
       ),
     )
     .orderBy(desc(onchainTransfersTable.createdAt));
-  const net = await netDepositedMicro(db, treasuryId, address);
+  const { net } = await netDepositsByWallet(db, treasuryId);
+  const netMicro = net.get(address) ?? 0n;
+  const limit = await readWithdrawalLimit(db, treasuryId, address);
 
   res.json(
     GetTreasuryWalletPositionResponse.parse({
       address,
-      netDepositedUsdc: fromMicroUsdc(net > 0n ? net : 0n),
+      netDepositedUsdc: fromMicroUsdc(netMicro > 0n ? netMicro : 0n),
+      withdrawableUsdc: limit ? fromMicroUsdc(limit.limitMicro) : null,
+      isOwner: limit?.isOwner ?? false,
+      owedToOthersUsdc: limit ? fromMicroUsdc(limit.owedToOthersMicro) : null,
       transfers: transfers.map(serializeTransfer),
     }),
   );
@@ -639,23 +618,28 @@ router.post("/treasury/wallet/withdrawals", requireOperator(), async (req, res):
       return { kind: "rejected" as const, error: capError };
     }
 
-    const net = await netDepositedMicro(tx, treasuryId, address);
-    if (microUsdc > net) {
+    // Read under the transition lock, after the pending check, so no other
+    // withdrawal can be spending the same balance.
+    const limit = await readWithdrawalLimit(tx, treasuryId, address);
+    if (!limit) {
       return {
-        kind: "rejected" as const,
-        error: `This wallet's withdrawable balance is ${fromMicroUsdc(net > 0n ? net : 0n).toLocaleString("en-US", { maximumFractionDigits: 6 })} USDC. It can only withdraw what it deposited.`,
+        kind: "unreadable" as const,
+        error: "The treasury's balance could not be read from Arc, so nothing was reserved or sent. Try again shortly.",
       };
     }
-
-    const [state] = await tx
-      .select()
-      .from(treasuryStateTable)
-      .where(eq(treasuryStateTable.id, treasuryId));
-    if (!state || state.usdcUnits < amountUsdc) {
+    if (microUsdc > limit.limitMicro) {
+      const usdc = (micro: bigint) =>
+        `${fromMicroUsdc(micro).toLocaleString("en-US", { maximumFractionDigits: 6 })} USDC`;
+      const why = limit.isOwner
+        ? limit.owedToOthersMicro > 0n
+          ? `The treasury holds ${usdc(limit.spendableMicro)} it can send, and ${usdc(limit.owedToOthersMicro)} of that is owed to other depositors.`
+          : `That is all the USDC the treasury can send after gas.`
+        : microUsdc > limit.netDepositedMicro
+          ? "It can only withdraw what it deposited."
+          : "The rest of the treasury is invested right now.";
       return {
         kind: "rejected" as const,
-        error:
-          "The treasury's liquid USDC reserve is currently below the requested amount. Try a smaller amount or wait for a rebalance into the liquid reserve.",
+        error: `This wallet can withdraw up to ${usdc(limit.limitMicro)} right now. ${why} To withdraw invested funds, exit to USDC first.`,
       };
     }
 
@@ -692,6 +676,11 @@ router.post("/treasury/wallet/withdrawals", requireOperator(), async (req, res):
     return { kind: "reserved" as const, row };
   });
 
+  if (reservation.kind === "unreadable") {
+    req.log.warn({ treasuryId, address }, "Custody balance unreadable; withdrawal not attempted");
+    res.status(503).json({ error: reservation.error });
+    return;
+  }
   if (reservation.kind === "rejected") {
     await auditSafe({
       treasuryId,

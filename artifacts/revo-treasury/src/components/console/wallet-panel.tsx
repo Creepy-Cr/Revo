@@ -6,6 +6,8 @@ import {
   getGetTreasuryWalletPositionQueryKey,
   useClaimTreasuryDeposit,
   useRequestTreasuryWithdrawal,
+  getListTreasuryProposalsQueryKey,
+  getListTreasuryPoliciesQueryKey,
   getGetTreasuryDashboardQueryKey,
   useGetTreasuryWalletInfo,
   getGetTreasuryWalletInfoQueryKey,
@@ -19,6 +21,8 @@ import { useAuthContext } from './auth-context';
 import { buildArcChain, getInjectedProvider, shortAddress, usdcAbi, withdrawalAuthMessage } from '@/lib/arc-wallet';
 import { apiErrorMessage } from '@/lib/api-error';
 import { trackEvent } from '@/lib/analytics';
+import { formatUsdcDown } from '@/lib/format';
+import { ExitToUsdc } from './exit-to-usdc';
 
 const AMOUNT_PATTERN = /^\d+(\.\d{1,6})?$/;
 
@@ -134,7 +138,9 @@ function ConnectedPanel({
   };
 
   const walletBalance = balanceMicro !== undefined ? Number(formatUnits(BigInt(balanceMicro), info.usdcDecimals)) : null;
-  const withdrawable = position?.netDepositedUsdc ?? 0;
+  // Null means Arc could not be read. That is shown as unknown, never as zero.
+  const withdrawable = position?.withdrawableUsdc ?? null;
+  const withdrawableLabel = withdrawable === null ? '-' : formatUsdcDown(withdrawable);
 
   const depositBusy = depositPhase !== 'idle';
   const depositValid = AMOUNT_PATTERN.test(depositAmount) && Number(depositAmount) > 0;
@@ -275,7 +281,7 @@ function ConnectedPanel({
           <div className="flex-1 p-4 bg-[#080808] flex flex-col justify-between">
             <div className="text-[10px] font-mono uppercase tracking-[0.1em] text-muted-foreground mb-3">WITHDRAWABLE</div>
             <div className="text-2xl font-display tabular-nums text-primary tracking-tight leading-tight">
-              {withdrawable.toLocaleString('en-US', { maximumFractionDigits: 6 })}
+              {withdrawableLabel}
               <span className="text-primary/50 text-[10px] font-mono ml-2 uppercase">USDC</span>
             </div>
           </div>
@@ -322,11 +328,20 @@ function ConnectedPanel({
           <input
             value={withdrawAmount}
             onChange={(e) => setWithdrawAmount(e.target.value)}
-            placeholder={`Up to ${withdrawable.toLocaleString('en-US', { maximumFractionDigits: 6 })}`}
+            placeholder={withdrawable === null ? 'Amount to withdraw' : `Up to ${withdrawableLabel}`}
             inputMode="decimal"
             disabled={withdrawSigning || withdraw.isPending || !session}
             className={`flex-1 min-w-0 bg-[#0a0a0a] border border-white/[0.08] rounded-[4px] px-4 py-3 text-[13px] font-mono text-white placeholder:text-white/20 focus:outline-none focus:border-primary/50 disabled:opacity-50 transition-colors ${!session ? 'cursor-not-allowed' : ''}`}
           />
+          <button
+            type="button"
+            onClick={() => withdrawable !== null && setWithdrawAmount(withdrawable.toFixed(6).replace(/\.?0+$/, ''))}
+            disabled={!withdrawable || withdrawSigning || withdraw.isPending || !session}
+            data-testid="button-withdraw-max"
+            className="px-3 py-3 text-[11px] font-mono uppercase tracking-[0.1em] text-white/70 hover:text-white border border-white/[0.08] rounded-[4px] transition-colors disabled:opacity-50 disabled:pointer-events-none"
+          >
+            MAX
+          </button>
           <button
             onClick={() => void handleWithdraw()}
             disabled={!withdrawValid || withdrawSigning || withdraw.isPending || !onArcChain || !session}
@@ -336,6 +351,27 @@ function ConnectedPanel({
             {withdrawSigning ? 'SIGN...' : withdraw.isPending ? 'SENDING...' : !session ? 'SIGN IN' : 'WITHDRAW'}
           </button>
         </div>
+        <p className="text-[12px] text-muted-foreground leading-relaxed">
+          {position?.isOwner
+            ? position.owedToOthersUsdc
+              ? `You own this treasury, so profit is yours to withdraw. ${formatUsdcDown(position.owedToOthersUsdc)} USDC is held back for other depositors.`
+              : 'You own this treasury, so profit is yours to withdraw.'
+            : 'You can withdraw what you deposited.'}
+          {' '}Invested funds have to be sold into USDC first.
+        </p>
+        <ExitToUsdc
+          disabled={!session}
+          onStarted={() => {
+            invalidate();
+            void queryClient.invalidateQueries({ queryKey: getListTreasuryProposalsQueryKey() });
+            void queryClient.invalidateQueries({ queryKey: getListTreasuryPoliciesQueryKey() });
+          }}
+        />
+        <p className="text-[12px] text-yellow-500/90 leading-relaxed" data-testid="text-exchange-warning">
+          Do not send USDC to the treasury address straight from an exchange. Withdraw from the
+          exchange to your own wallet first, then deposit here. Funds are credited to the address
+          that sent them, and only that address can sign to take them back.
+        </p>
       </div>
 
       {/* Footer Info */}

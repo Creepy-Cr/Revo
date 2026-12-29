@@ -358,6 +358,22 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CrosschainBalance"
+  /treasury/exit:
+    post:
+      operationId: exitTreasuryToUsdc
+      tags: [treasury]
+      summary: Sell every tradable holding into USDC so it can be withdrawn
+      description: >-
+        Replaces the active policy, withdraws waiting proposals and starts
+        settling one swap at a time. Returns as soon as the first leg is
+        claimed; poll the proposals for the outcome.
+      responses:
+        "202":
+          description: The exit has started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TreasuryProposal"
   /treasury/mode:
     get:
       operationId: getTreasuryMode
@@ -1150,13 +1166,26 @@ components:
           type: ["string", "null"]
     WalletPosition:
       type: object
-      required: [address, netDepositedUsdc, transfers]
+      required: [address, netDepositedUsdc, withdrawableUsdc, isOwner, owedToOthersUsdc, transfers]
       properties:
         address:
           type: string
         netDepositedUsdc:
           type: number
-          description: Confirmed deposits minus confirmed/pending withdrawals - the amount this wallet can withdraw
+          description: Confirmed deposits minus confirmed/pending withdrawals, never below zero
+        withdrawableUsdc:
+          type: ["number", "null"]
+          description: >-
+            Most this wallet can withdraw now. For the treasury's owner that is
+            the USDC in custody less gas and what other depositors are owed, so
+            it includes trading profit. For anyone else it is their net
+            deposits. Null when Arc could not be read, which is not zero.
+        isOwner:
+          type: boolean
+          description: Whether this wallet owns the treasury
+        owedToOthersUsdc:
+          type: ["number", "null"]
+          description: Net deposits of every other wallet, held back from the owner
         transfers:
           type: array
           items:
@@ -1176,7 +1205,7 @@ components:
         address:
           type: string
           pattern: "^0x[0-9a-fA-F]{40}$"
-          description: Destination wallet - must have a sufficient net deposited balance
+          description: Destination wallet - limited to its withdrawable balance
         amountUsdc:
           type: number
           exclusiveMinimum: 0

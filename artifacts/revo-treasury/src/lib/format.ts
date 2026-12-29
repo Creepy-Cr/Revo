@@ -24,3 +24,12 @@ export function formatDateTime(dateString: string): string {
     return dateString;
   }
 }
+
+/**
+ * A USDC amount at its full 6 decimals. Rounded DOWN, because this is shown
+ * as something the operator can withdraw: rounding up would offer an amount
+ * the server then refuses.
+ */
+export function formatUsdcDown(value: number): string {
+  return (Math.floor(value * 1e6 + 1e-6) / 1e6).toLocaleString("en-US", { maximumFractionDigits: 6 });
+}

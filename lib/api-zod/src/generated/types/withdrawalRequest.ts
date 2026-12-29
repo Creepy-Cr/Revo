@@ -8,7 +8,7 @@
 
 export interface WithdrawalRequest {
   /**
-     * Destination wallet - must have a sufficient net deposited balance
+     * Destination wallet - limited to its withdrawable balance
      * @pattern ^0x[0-9a-fA-F]{40}$
      */
   address: string;
