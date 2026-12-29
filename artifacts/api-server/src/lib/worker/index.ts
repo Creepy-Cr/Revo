@@ -245,6 +245,7 @@ export async function setCheckpoint(
 async function tick(): Promise<void> {
   if (ticking || stopped) return;
   ticking = true;
+  let fenced = false;
   try {
     const leader = await tryHoldLease();
     if (!leader) return;
@@ -270,6 +271,7 @@ async function tick(): Promise<void> {
       } catch (error) {
         if (error instanceof Error && /lease|fence|advisory/i.test(error.message)) {
           logger.warn({ job: job.name }, "Worker job fenced after leadership loss");
+          fenced = true;
           return;
         }
         const message = error instanceof Error ? error.message : String(error);
@@ -285,7 +287,8 @@ async function tick(): Promise<void> {
     logger.warn({ err: error }, "Worker tick failed");
   } finally {
     ticking = false;
-    if (!stopped) markWorkerRound();
+    // A lock that never comes free is a stall too, so a fenced round is no round.
+    if (!stopped && !fenced) markWorkerRound();
   }
 }
 
