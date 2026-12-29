@@ -14,7 +14,7 @@ bar for anything that touches money movement, custody or authorisation is delibe
 
 ## Getting set up
 
-Requirements: Node 22 (20.19 or newer works), pnpm 10, a PostgreSQL database, and Linux x64 or
+Requirements: Node 24, pnpm 10, a PostgreSQL database, and Linux x64 or
 WSL. The lockfile pins native binaries to Linux x64; on macOS or ARM remove the platform
 `overrides` block in `pnpm-workspace.yaml` before installing.
 

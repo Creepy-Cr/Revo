@@ -42,7 +42,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
 
       - name: Install
@@ -63,3 +63,17 @@ jobs:
         run: |
           pnpm --filter @workspace/api-server run build
           pnpm --filter @workspace/revo-treasury run build
+
+      # The tests run the source. This proves the bundle that ships can start.
+      - name: Start the built API
+        env:
+          PORT: '8080'
+          NODE_ENV: production
+          WORKER_ENABLED: 'false'
+          CUSTODY_MASTER_SECRET: ci-only-custody-master-secret
+          OPENAI_API_KEY: unused
+          APP_ORIGINS: https://ci.example
+        run: |
+          node artifacts/api-server/dist/index.mjs &
+          curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 \
+            http://127.0.0.1:8080/api/oauth/protected-resource
