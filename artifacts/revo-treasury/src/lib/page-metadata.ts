@@ -19,7 +19,7 @@ export const PAGE_METADATA: Record<string, PageMetadata> = {
   '/': {
     title: 'Revo Treasury | Autonomous Treasury Intelligence',
     description:
-      'Guarded DAO treasury operations on Arc mainnet with live signals, deterministic policy controls, and Claude-powered intelligence.',
+      'Guarded DAO treasury operations on Arc mainnet with live signals, deterministic policy controls, and AI-assisted intelligence.',
     canonical: canonical('/'),
   },
   '/app': {

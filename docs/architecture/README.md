@@ -52,7 +52,7 @@ flowchart TB
 
   subgraph DEC["02 Decision plane (api-server)"]
     direction TB
-    COMP["Arcus policy compiler<br/>Claude, natural language to draft policy"]:::plain
+    COMP["Arcus policy compiler<br/>language model, plain English to draft policy"]:::plain
     QA["Arcus grounded Q and A<br/>no execution authority"]:::plain
     ENG["Deterministic policy engine<br/>allocation 5-35%, reserve 25-80%, drawdown 5-30%"]:::real
     PLAN["Rebalance plan<br/>USDC and EURC sleeves"]:::plain
@@ -186,7 +186,6 @@ Solid edges are real transactions or decision paths. Dashed edges are read-only 
 | `lib/api-zod` | Zod schemas generated from the contract |
 | `lib/api-client-react` | React Query client generated from the contract |
 | `lib/db` | Drizzle schema and PostgreSQL connection |
-| `lib/integrations-anthropic-ai` | Legacy package, no longer used by Arcus |
 
 The browser and API communicate over relative `/api` URLs, so one build works in development
 and production. In production the router sends `/api` to the API process (health check at

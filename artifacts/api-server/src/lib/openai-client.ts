@@ -6,7 +6,7 @@ const proxyBaseURL = process.env.AI_INTEGRATIONS_OPENAI_BASE_URL?.trim();
 
 if (!directKey && (!proxyKey || !proxyBaseURL)) {
   throw new Error(
-    "OpenAI is not configured: set OPENAI_API_KEY, or provision the Replit OpenAI integration",
+    "OpenAI is not configured: set OPENAI_API_KEY",
   );
 }
 

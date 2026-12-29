@@ -243,15 +243,11 @@ lifting the pause both require a session that is less than 15 minutes old.
 ├── artifacts/
 │   ├── revo-treasury/        React + Vite web app: marketing site, docs, legal pages and the console
 │   ├── api-server/           Express 5 API: auth, policy engine, custody, settlement, workers
-│   ├── revo-demo-video/      Product demo video rendered from React
-│   ├── revo-intro-film/      Introduction film rendered from React
-│   └── mockup-sandbox/       Design preview sandbox for isolated component previews
 ├── lib/
 │   ├── api-spec/             OpenAPI contract (source of truth) and orval codegen config
 │   ├── api-zod/              Generated Zod schemas shared by server and client
 │   ├── api-client-react/     Generated React Query client
 │   ├── db/                   Drizzle ORM schema and PostgreSQL connection
-│   └── integrations-anthropic-ai/  Legacy package; Arcus no longer uses it
 ├── scripts/                  Maintenance scripts (architecture diagram render, post-merge setup)
 └── docs/                     Architecture write-up, diagram source and README assets
 ```
@@ -269,7 +265,7 @@ generated from it.
   what the hosted environment runs; on macOS or ARM, remove the platform `overrides` block in
   `pnpm-workspace.yaml` before `pnpm install` (see the note there)
 - PostgreSQL (any recent version; a connection string is enough)
-- An OpenAI API key for external hosting, or the Replit OpenAI integration for local previews
+- An OpenAI API key for Arcus
 - A browser wallet (MetaMask, Rabby, Phantom or OKX) with Arc mainnet added and real USDC
 
 ### Install and run
@@ -311,8 +307,7 @@ its own treasury provisioned on the spot and becomes its admin.
 | `DATABASE_URL` | yes | PostgreSQL connection string |
 | `CUSTODY_MASTER_SECRET` | yes in production | Master secret (16+ chars) for custody key envelope encryption. Outside production `SESSION_SECRET` is accepted as a fallback |
 | `SESSION_SECRET` | no | Development-only fallback for `CUSTODY_MASTER_SECRET`. Sessions themselves are random database-backed tokens and need no signing key |
-| `OPENAI_API_KEY` | yes for external hosting | Direct OpenAI API key for Arcus; store only on the API host |
-| `AI_INTEGRATIONS_OPENAI_API_KEY`, `AI_INTEGRATIONS_OPENAI_BASE_URL` | alternative in Replit | Automatically provisioned Replit OpenAI proxy credentials for development |
+| `OPENAI_API_KEY` | yes | OpenAI API key for Arcus; store only on the API host |
 | `OPENAI_POLICY_MODEL`, `OPENAI_CHAT_MODEL` | no | Optional OpenAI model overrides; both default to `gpt-5.6-terra` |
 | `WORKER_ENABLED` | no | Worker runs by default in production and stays off in development; set `false` for a production pause or `true` to opt in during development |
 | `ARC_RPC_URLS` | no | Comma-separated Arc mainnet RPC override list; otherwise the built-in public providers use automatic failover |
@@ -338,7 +333,8 @@ its own treasury provisioned on the spot and becomes its admin.
 | `pnpm run build` | Typecheck, then build every package that has a build step |
 | `pnpm run test` | Runs the API test suite with vitest (integration tests need `DATABASE_URL`) |
 | `pnpm --filter @workspace/api-spec run codegen` | Regenerates the Zod schemas and React client from the OpenAPI spec |
-| `pnpm --filter @workspace/db push` | Applies the Drizzle schema to the database |
+| `pnpm --filter @workspace/db push` | Applies the Drizzle schema to a new or local database |
+| `pnpm --filter @workspace/db run migrate` | Applies pending SQL migrations; the only schema command for production |
 | `pnpm --filter @workspace/scripts run render-architecture` | Re-renders the architecture PNG from its SVG |
 | `pnpm run format` | Formats the repo with Prettier |
 
@@ -352,7 +348,7 @@ The suite covers the policy contract, rebalance planning and settlement, Uniswap
 quoting, App Kit reads, auth origin checks, withdrawal caps, the custody lock, worker fencing
 and the dashboard and proposal routes. Route and worker tests run against a real PostgreSQL
 database and stub the chain, so `DATABASE_URL` must point at a database you are happy to write
-to. CI runs the pure unit suites on every push and pull request.
+to. CI runs the whole suite, and a migration check, on every push and pull request.
 
 ## Deploy the website to Vercel
 
@@ -363,8 +359,7 @@ their repository defaults so `vercel.mjs` supplies them. The configuration
 installs dependencies with pnpm, builds the prerendered public pages and
 client-only console, and maps `/docs`, `/privacy`, `/terms`, `/risk`, `/app`
 and `/dashboard` (including trailing slashes) to the right HTML files.
-No `PORT` or `BASE_PATH` build variables are needed. The two video artifacts
-are not included in this website deployment.
+No `PORT` or `BASE_PATH` build variables are needed.
 
 For a **functional console**, run the existing Express API and its durable
 worker on a persistent Node host with PostgreSQL. Do **not** deploy
@@ -380,7 +375,7 @@ does not exist and wallet sign-in and live data will not work.
 On the API host set `APP_ORIGINS` to the exact Vercel frontend origin(s);
 the **first** entry is embedded in the wallet sign-in message. Also configure
 the backend's `DATABASE_URL`, dedicated `CUSTODY_MASTER_SECRET`, and
-`OPENAI_API_KEY` (or the Replit OpenAI integration in development). Verify the backend
+`OPENAI_API_KEY`. Verify the backend
 health endpoint and wallet sign-in on the intended domain **before** enabling
 any live treasury operation. Vercel preview deployments use changing hostnames;
 add their exact origins to `APP_ORIGINS` if sign-in is needed there. Never place
@@ -408,9 +403,11 @@ Code is not available for new services, so set the service options in Railway
    managed database, such as Supabase). Set the API service's `DATABASE_URL`
    to its **PostgreSQL connection string**, not a Supabase Data API URL or
    publishable key, in Railway variables. Check the target and take a backup
-   before applying the schema. Review and run
-   `pnpm --filter @workspace/db push` **manually against that database before
-   starting the API**; never push schema on every deploy.
+   before applying the schema. Create a new database with
+   `pnpm --filter @workspace/db push`. After that, set the service's **Pre-Deploy
+   Command** to `pnpm --filter @workspace/db run migrate`: it applies each file in
+   `lib/db/migrations` once, in a transaction, and a failure stops the deploy with the
+   running version untouched. Never run `push` against production.
 3. In the Railway API service variables, set `CUSTODY_MASTER_SECRET` (a stable,
    dedicated production secret of at least 16 characters), `APP_ORIGINS`
    (comma-separated exact frontend origins, with the primary production URL
@@ -441,11 +438,9 @@ or database URLs belong in Git, Vercel's public frontend variables, or chat.
   </a>
 </p>
 
-The public instance at [therevo.xyz](https://therevo.xyz) runs on Replit. The API listens on
-port 8080 with a health check at `/api/healthz`, and the web app is served as a static build
-from `artifacts/revo-treasury/dist/public` with per-page rewrites so deep links and the
-prerendered marketing pages work. Any host that can run a Node process, serve static files and
-route `/api` to the process will do.
+The public instance at [therevo.xyz](https://therevo.xyz) serves the web app from Vercel, which
+forwards `/api` to the API and worker on Railway. Any host that can run a Node process, serve
+static files and route `/api` to the process will do.
 
 For production set `NODE_ENV=production`, a dedicated `CUSTODY_MASTER_SECRET`, `APP_ORIGINS`
 and run a single API instance or rely on the worker lease if you run several; only one leader

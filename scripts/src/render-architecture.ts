@@ -3,7 +3,7 @@
  *
  * The SVG is the source of truth for the architecture diagram and embeds its
  * own fonts, so the render is deterministic wherever a Chromium binary and
- * ffmpeg are available (both ship in the Replit workspace).
+ * ffmpeg are available.
  *
  *   pnpm --filter @workspace/scripts run render-architecture
  *

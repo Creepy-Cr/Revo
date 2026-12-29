@@ -17,7 +17,7 @@ Anything in this repository, in particular:
 - The background workers and their leader lease
 - The public site and console (XSS, CSRF, information leaks)
 
-Out of scope: issues in Arc, Circle, Uniswap, Tower or Anthropic themselves (report those
+Out of scope: issues in Arc, Circle, Uniswap, Tower, Privy or the model provider themselves (report those
 upstream), rate limiting of the public marketing pages, and findings that require a compromised
 operator device or browser extension.
 
@@ -51,6 +51,7 @@ https://therevo.xyz tracks `main`.
 ## Good practice for operators
 
 - Never share the session cookie or reuse the custody master secret between environments.
-- Set `CUSTODY_MASTER_SECRET` and `SESSION_SECRET` to long random values in production.
+- Set `CUSTODY_MASTER_SECRET` to a long random value in production and keep an offline copy.
+  Losing it makes every sealed custody key unreadable.
 - Use the emergency pause if you suspect anything is wrong; it blocks withdrawals, approvals and
   autonomous execution until an admin lifts it.

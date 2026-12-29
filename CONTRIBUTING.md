@@ -25,7 +25,7 @@ pnpm install
 ```
 
 Export the environment described in the [README](./README.md#environment) (at minimum
-`DATABASE_URL`, `CUSTODY_MASTER_SECRET`, the Anthropic variables and `PORT`), push the schema,
+`DATABASE_URL`, `CUSTODY_MASTER_SECRET`, `OPENAI_API_KEY` and `PORT`), push the schema,
 then run the API and the web app in two terminals:
 
 ```bash
@@ -48,7 +48,9 @@ pnpm run test         # api-server unit and integration tests (needs DATABASE_UR
 - The API contract lives in `lib/api-spec`. If you change a route's shape, edit the OpenAPI
   document first and run `pnpm --filter @workspace/api-spec run codegen`; never hand-edit the
   generated client or Zod schemas.
-- Database changes go in `lib/db/src/schema` and are applied with `pnpm --filter @workspace/db push`.
+- Database changes go in `lib/db/src/schema`, plus a numbered, additive SQL file in
+  `lib/db/migrations`. Production only ever runs `pnpm --filter @workspace/db run migrate`;
+  `push` is for a local database.
 - Server code logs through `req.log` or the shared `logger`, not `console.log`.
 - Format the files you touched with `pnpm exec prettier --write <files>`. We do not reformat
   untouched files in feature PRs.

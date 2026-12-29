@@ -56,7 +56,7 @@
 
   <rect x="62" y="360" width="550" height="66" rx="10" fill="#111111" stroke="#2A2A2A"/>
   <text x="80" y="388" font-size="15" font-weight="600" fill="#FFFFFF">Arcus · Policy Compiler</text>
-  <text x="80" y="409" font-size="12" fill="#8A8A8A">Claude · natural language → draft policy · one-shot</text>
+  <text x="80" y="409" font-size="12" fill="#8A8A8A">Language model · plain English → draft policy · one-shot</text>
 
   <rect x="632" y="360" width="526" height="66" rx="10" fill="#111111" stroke="#2A2A2A"/>
   <text x="650" y="388" font-size="15" font-weight="600" fill="#FFFFFF">Arcus · Grounded Q&amp;A</text>

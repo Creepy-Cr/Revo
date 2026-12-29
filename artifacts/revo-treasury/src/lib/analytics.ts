@@ -9,7 +9,7 @@ declare global {
 }
 
 /**
- * Track a privacy-safe product event when Replit Analytics is available.
+ * Track a privacy-safe product event when an analytics script is present.
  * Analytics is optional and must never interrupt treasury operations.
  */
 export function trackEvent(name: string, data?: AnalyticsData): void {

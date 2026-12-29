@@ -33,18 +33,14 @@ pnpm-debug.log
 .DS_Store
 Thumbs.db
 
-# Replit workspace internals
+# Local tooling and scratch files
 .cache/
 .local/
-
-# Workspace scratch, not part of the product
-.agents/
+.vercel/
+.railway/
 attached_assets/
 screenshots/
-
-# Replit workspace configuration, kept out of the public repo.
-# These files stay on disk and the project keeps running; they are simply
-# not published. Re-add them if you ever want a one-click Replit clone.
+.agents/
 .replit
 .replitignore
 replit.md
