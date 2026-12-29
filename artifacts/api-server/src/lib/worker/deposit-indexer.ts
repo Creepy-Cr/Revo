@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
 import {
   db,
   onchainTransfersTable,
@@ -16,6 +17,7 @@ import {
 } from "../arc-chain";
 import { auditSafe } from "../audit";
 import { raiseAlert } from "../alerts";
+import { logger } from "../logger";
 import { treasuryTransitionLock } from "../security-controls";
 import { loadState, logActivity } from "../state";
 import { assertWorkerLease, getCheckpoint, setCheckpoint, type WorkerJob } from "./index";
@@ -36,7 +38,12 @@ import { assertWorkerLease, getCheckpoint, setCheckpoint, type WorkerJob } from 
  */
 
 const JOB_NAME = "deposit-indexer";
-const MAX_BLOCKS_PER_RUN = 900n;
+/** Every endpoint in normal rotation accepts this range. */
+const WINDOW_BLOCKS = 900n;
+/** Tried first when far behind; public endpoints limit how often, not only how much. */
+const CATCH_UP_WINDOW_BLOCKS = 9_000n;
+const CATCH_UP_PAUSE_MS = 500;
+const RETRY_PAUSE_MS = 2_000;
 /** Deep confirmation depth: a credit must never sit on a reorgable block. */
 const CONFIRMATIONS = 12n;
 /** First run scans this much recent history so deposits made while the
@@ -126,11 +133,29 @@ async function processTreasury(
   let from = BigInt(checkpoint.lastScannedBlock) + 1n;
   const first = from;
   let credited = 0;
+  let span = CATCH_UP_WINDOW_BLOCKS;
   while (from <= safeTip) {
-    const scanned = await scanWindow(treasuryId, wallet.address, from, safeTip, signal);
-    credited += scanned.credited;
-    from = scanned.to + 1n;
-    if (Date.now() >= deadline) break;
+    const to = from + span - 1n < safeTip ? from + span - 1n : safeTip;
+    try {
+      credited += await scanWindow(treasuryId, wallet.address, from, to, signal);
+      from = to + 1n;
+      span = CATCH_UP_WINDOW_BLOCKS;
+      if (from > safeTip || Date.now() >= deadline) break;
+      await sleep(CATCH_UP_PAUSE_MS);
+    } catch (error) {
+      assertWorkerLease(signal);
+      if (to - from >= WINDOW_BLOCKS) {
+        // Too wide or too often for the endpoint that answered: ease off once.
+        span = WINDOW_BLOCKS;
+        await sleep(RETRY_PAUSE_MS);
+        continue;
+      }
+      // The checkpoint already covers what was scanned, so a run that moved
+      // forward resumes there next time. Only a run that got nowhere has failed.
+      if (from === first) throw error;
+      logger.warn({ treasuryId, resumeAt: from.toString(), err: error }, "Deposit scan paused");
+      break;
+    }
   }
   if (credited > 0) return `Credited ${credited} deposit(s) in blocks ${first}-${from - 1n}`;
 }
@@ -140,12 +165,11 @@ async function scanWindow(
   treasuryId: string,
   walletAddress: string,
   from: bigint,
-  safeTip: bigint,
+  to: bigint,
   signal: AbortSignal,
-): Promise<{ to: bigint; credited: number }> {
+): Promise<number> {
   assertWorkerLease(signal);
   const treasuryAddress = walletAddress.toLowerCase();
-  const to = safeTip - from >= MAX_BLOCKS_PER_RUN ? from + MAX_BLOCKS_PER_RUN - 1n : safeTip;
 
   const logs = await client.getLogs({
     address: USDC_ADDRESS,
@@ -234,7 +258,7 @@ async function scanWindow(
     },
     signal,
   );
-  return { to, credited };
+  return credited;
 }
 
 async function runDepositIndexer(signal: AbortSignal): Promise<string | void> {

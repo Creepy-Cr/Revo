@@ -5,11 +5,11 @@ import { eq } from "drizzle-orm";
 
 const custody = `0x${"c".repeat(40)}`;
 const sender = `0x${"d".repeat(40)}`;
-const TIP = 10_000n;
+const TIP = 20_000n;
 const hashes = [`0x${randomUUID().replaceAll("-", "")}${"1".repeat(32)}`, `0x${randomUUID().replaceAll("-", "")}${"2".repeat(32)}`];
 const deposits = [
   { block: 1_500n, hash: hashes[0]!, micro: 2_000_000n },
-  { block: 9_000n, hash: hashes[1]!, micro: 3_000_000n },
+  { block: 18_500n, hash: hashes[1]!, micro: 3_000_000n },
 ];
 const chain = {
   getChainId: vi.fn(async () => 5042),
@@ -32,7 +32,7 @@ vi.mock("../state", async (importOriginal) => ({
   loadState: vi.fn(async () => undefined),
 }));
 
-const { db, agentActivitiesTable, onchainTransfersTable, treasuriesTable, treasuryStateTable, workerStateTable } =
+const { db, agentActivitiesTable, alertsTable, onchainTransfersTable, treasuriesTable, treasuryStateTable, workerStateTable } =
   await import("@workspace/db");
 const { depositIndexerJob } = await import("./deposit-indexer");
 const id = `tr-${randomUUID()}`;
@@ -45,6 +45,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await db.delete(onchainTransfersTable).where(eq(onchainTransfersTable.treasuryId, id));
+  await db.delete(alertsTable).where(eq(alertsTable.treasuryId, id));
   await db.delete(agentActivitiesTable).where(eq(agentActivitiesTable.treasuryId, id));
   await db.delete(treasuryStateTable).where(eq(treasuryStateTable.id, id));
   await db.delete(workerStateTable).where(eq(workerStateTable.id, checkpointId));
@@ -61,7 +62,36 @@ it("catches up across many windows in one run and credits every deposit exactly 
   expect(rows).toHaveLength(2);
   const [checkpoint] = await db.select().from(workerStateTable).where(eq(workerStateTable.id, checkpointId));
   expect(checkpoint!.checkpoint).toMatchObject({ lastScannedBlock: TIP.toString() });
-  // No window is larger than the endpoint accepts, and none is skipped.
-  const spans = chain.getLogs.mock.calls.map(([q]) => q).filter((q) => q.fromBlock <= TIP);
-  expect(spans.every((q) => q.toBlock - q.fromBlock < 900n)).toBe(true);
 });
+
+it("eases off when an endpoint refuses a wide range, and alerts only when no progress is made", async () => {
+  const setCheckpoint = (lastScannedBlock: string) =>
+    db.update(workerStateTable).set({ checkpoint: { lastScannedBlock } }).where(eq(workerStateTable.id, checkpointId));
+  const read = async () => {
+    const [row] = await db.select().from(workerStateTable).where(eq(workerStateTable.id, checkpointId));
+    return (row!.checkpoint as { lastScannedBlock: string }).lastScannedBlock;
+  };
+  const alerts = () => db.select().from(alertsTable).where(eq(alertsTable.treasuryId, id));
+  const refuse = new Error("ranges over 100 blocks are not supported");
+
+  await setCheckpoint("0");
+  chain.getLogs.mockClear();
+  chain.getLogs.mockRejectedValueOnce(refuse);
+  await depositIndexerJob.run(new AbortController().signal);
+  const widths = chain.getLogs.mock.calls.map(([q]) => q.toBlock - q.fromBlock + 1n);
+  expect(widths.slice(0, 3)).toEqual([9_000n, 900n, 9_000n]);
+  expect(await read()).toBe(TIP.toString());
+
+  // Some progress, then refused twice: resumes later without an alert.
+  await setCheckpoint("0");
+  chain.getLogs.mockResolvedValueOnce([]).mockRejectedValueOnce(refuse).mockRejectedValueOnce(refuse);
+  await depositIndexerJob.run(new AbortController().signal);
+  expect(await read()).toBe("9000");
+  expect(await alerts()).toHaveLength(0);
+
+  // No progress at all is a failure.
+  chain.getLogs.mockRejectedValueOnce(refuse).mockRejectedValueOnce(refuse);
+  await depositIndexerJob.run(new AbortController().signal);
+  expect(await read()).toBe("9000");
+  expect(await alerts()).toHaveLength(1);
+}, 30_000);
