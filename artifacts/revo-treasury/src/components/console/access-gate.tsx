@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useWalletContext } from './wallet-context';
 import { useAuthContext } from './auth-context';
+import { useSocialLogin } from './social-login-context';
+import { SocialLoginButtons } from './social-login-buttons';
 import { shortAddress } from '@/lib/arc-wallet';
 
 /**
@@ -13,6 +15,7 @@ export function AccessGate() {
   const { wallet, openConnectModal } = useWalletContext();
   const { address, connecting, onArcChain, switchChain, chainReady } = wallet;
   const { signIn, isSigningIn } = useAuthContext();
+  const { available: socialAvailable, busy: socialBusy, personal } = useSocialLogin();
 
   const step = !address ? 1 : !onArcChain ? 2 : 3;
 
@@ -26,6 +29,16 @@ export function AccessGate() {
     autoSwitchedFor.current.add(address);
     void switchChain();
   }, [address, chainReady, onArcChain, switchChain]);
+
+  // After Google, email or X there is nothing left to decide, so the wallet
+  // signs Revo's login by itself. Once per wallet: a failure leaves the button.
+  const signedInFor = useRef<string | null>(null);
+  const personalReady = Boolean(personal && personal.address === address && onArcChain);
+  useEffect(() => {
+    if (!personalReady || !address || signedInFor.current === address) return;
+    signedInFor.current = address;
+    void signIn();
+  }, [personalReady, address, signIn]);
 
   const cta = () => {
     if (step === 1) return openConnectModal();
@@ -44,13 +57,13 @@ export function AccessGate() {
           ? 'AWAITING SIGNATURE…'
           : 'SIGN IN & ENTER CONSOLE';
 
-  const busy = connecting || isSigningIn;
+  const busy = connecting || isSigningIn || socialBusy !== null;
 
   const rows = [
     {
       no: '01',
-      label: 'Connect a wallet',
-      meta: address ? shortAddress(address) : 'EIP-6963 · any injected wallet',
+      label: personal ? 'Your Revo wallet' : 'Connect a wallet',
+      meta: address ? shortAddress(address) : 'MetaMask, OKX, Phantom, Rabby',
       state: address ? 'done' : step === 1 ? 'active' : 'idle',
     },
     {
@@ -97,9 +110,20 @@ export function AccessGate() {
             operator-gated.
           </h1>
           <p className="text-sm text-muted-foreground leading-relaxed mb-8 max-w-md">
-            Every treasury on Revo is private to the wallet that runs it. Sign in to open
-            yours; a first-time wallet gets its own treasury provisioned on the spot.
+            Every treasury on Revo is private to the person who runs it. Sign in to open
+            yours; a first sign-in gets its own treasury on the spot.
           </p>
+
+          {socialAvailable && !personal && (
+            <>
+              <SocialLoginButtons disabled={isSigningIn || connecting} />
+              <div className="my-7 flex items-center gap-4 text-[10px] font-mono tracking-[0.1em] text-white/40 uppercase">
+                <span className="h-px flex-1 bg-white/10" />
+                or use a crypto wallet
+                <span className="h-px flex-1 bg-white/10" />
+              </div>
+            </>
+          )}
 
           <div className="border-t border-white/10">
             {rows.map((row) => (
@@ -139,7 +163,7 @@ export function AccessGate() {
             data-testid="button-gate-cta"
             className="mt-8 w-full flex items-center justify-center gap-2.5 bg-primary hover:bg-orange-600 disabled:opacity-60 disabled:cursor-not-allowed text-white h-12 text-[12px] font-mono font-bold tracking-[0.18em] uppercase transition-colors"
           >
-            {busy && <Loader2 className="w-4 h-4 animate-spin" />}
+            {(connecting || isSigningIn) && <Loader2 className="w-4 h-4 animate-spin" />}
             {ctaLabel}
           </button>
 

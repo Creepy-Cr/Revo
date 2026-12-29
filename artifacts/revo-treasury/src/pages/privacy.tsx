@@ -14,8 +14,8 @@ const sections: DocSection[] = [
         </p>
         <p>
           Revo is designed around a simple principle: <strong>your wallet is your identity</strong>.
-          We do not run accounts, mailing lists, or advertising systems, and we collect only what
-          the Service needs to function.
+          We do not run mailing lists or advertising systems, and we collect only what the Service
+          needs to function.
         </p>
       </>
     ),
@@ -36,6 +36,12 @@ const sections: DocSection[] = [
               <strong>Authentication signatures.</strong> The one-time nonce we issue and the
               signed message you return to prove wallet ownership. Signatures authorize nothing
               beyond sign-in.
+            </>,
+            <>
+              <strong>Google, X, and email sign-in.</strong> If you choose one of these, our login
+              provider Privy receives your email address or your Google or X profile details, and
+              runs a personal wallet for you. Revo's own servers receive only that wallet's public
+              address. Your browser shows you the login you used; we do not store it.
             </>,
             <>
               <strong>Session data.</strong> A single session cookie that keeps you signed in, with
@@ -69,9 +75,15 @@ const sections: DocSection[] = [
       <>
         <DocList
           items={[
-            <>No names, email addresses, phone numbers, or postal addresses.</>,
+            <>
+              No names, email addresses, phone numbers, or postal addresses on Revo's servers. Privy
+              holds the login you chose if you sign in with Google, X, or email.
+            </>,
             <>No government identification or KYC documentation.</>,
-            <>No private keys or seed phrases; signing always happens inside your own wallet.</>,
+            <>
+              No private keys or seed phrases of your own wallet, whether it is a browser wallet or
+              a personal wallet run by Privy.
+            </>,
             <>No third-party advertising trackers, analytics pixels, or fingerprinting scripts.</>,
           ]}
         />
@@ -130,11 +142,16 @@ const sections: DocSection[] = [
     body: (
       <>
         <p>
-          The Service sets exactly one cookie: an essential, HTTP-only session cookie created when
-          you sign in with your wallet. It contains a random session identifier (no tracking
+          The Service sets one cookie of its own: an essential, HTTP-only session cookie created when
+          you sign in. It contains a random session identifier (no tracking
           data) and is removed when you sign out or when the session expires.
         </p>
-        <p>There are no analytics, advertising, or cross-site cookies.</p>
+        <p>
+          If you sign in with Google, X, or email, Privy also keeps its login in your browser's
+          storage, and may set cookies it needs for security, until you sign out. If you use a
+          browser wallet, Privy is never contacted.
+        </p>
+        <p>There are no advertising cookies.</p>
       </>
     ),
   },
@@ -249,7 +266,7 @@ export default function Privacy() {
     <DocLayout
       code="RVO-LGL-01"
       title="Privacy Policy"
-      tagline="What the Revo Treasury platform collects, why it collects it, and the boundaries we hold: no accounts, no trackers, no data sold. Your wallet is your identity."
+      tagline="What the Revo Treasury platform collects, why it collects it, and the boundaries we hold: no advertising trackers, no data sold. Your wallet is your identity."
       sections={sections}
     />
   );

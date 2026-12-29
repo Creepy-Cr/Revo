@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import { X, AlertCircle, Loader2, CheckCircle2, ArrowUpRight, Wallet } from 'lucide-react';
 import { useWalletContext } from './wallet-context';
+import { useSocialLogin } from './social-login-context';
 import { useEip6963Providers } from '@/hooks/use-eip6963';
 import type { Eip6963ProviderDetail } from '@/lib/arc-wallet';
 import metamaskLogo from '@/assets/wallets/metamask.svg';
@@ -117,6 +118,7 @@ function WalletRow({
 
 export function ConnectWalletModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const { wallet } = useWalletContext();
+  const { leave } = useSocialLogin();
   const { hasProvider, connecting, error, connect, address } = wallet;
   const discovered = useEip6963Providers(isOpen);
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -217,6 +219,8 @@ export function ConnectWalletModal({ isOpen, onClose }: { isOpen: boolean; onClo
     trackEvent('wallet_provider_selected', { provider: id, detected: Boolean(provider) });
     setPendingId(id);
     try {
+      // Only one wallet is in use at a time.
+      await leave().catch(() => undefined);
       await connect(provider);
     } finally {
       setPendingId(null);

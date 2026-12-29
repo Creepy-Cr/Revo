@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useMemo, useCallback, ReactNode } 
 import { useGetChainParams, getGetChainParamsQueryKey, type ChainParams } from '@workspace/api-client-react';
 import { useArcWallet } from '@/hooks/use-arc-wallet';
 import { ConnectWalletModal } from '@/components/console/connect-wallet-modal';
+import { SocialLoginProvider } from '@/components/console/social-login-context';
 
 type WalletContextType = {
   /** Public Arc chain facts - available BEFORE sign-in (the access
@@ -38,8 +39,10 @@ export function WalletProvider({ children }: { children: ReactNode }) {
 
   return (
     <WalletContext.Provider value={value}>
-      {children}
-      <ConnectWalletModal isOpen={modalOpen} onClose={closeConnectModal} />
+      <SocialLoginProvider info={info} wallet={wallet}>
+        {children}
+        <ConnectWalletModal isOpen={modalOpen} onClose={closeConnectModal} />
+      </SocialLoginProvider>
     </WalletContext.Provider>
   );
 }

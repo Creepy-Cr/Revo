@@ -9,6 +9,7 @@ import {
   type AuthSession,
 } from '@workspace/api-client-react';
 import { useWalletContext } from './wallet-context';
+import { useSocialLogin } from './social-login-context';
 import { useToast } from '@/hooks/use-toast';
 import { createWalletClient, custom, type Hex } from 'viem';
 import { getInjectedProvider, buildArcChain } from '@/lib/arc-wallet';
@@ -29,6 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { wallet, info } = useWalletContext();
+  const { leave } = useSocialLogin();
 
   const { data: session, isLoading, isError } = useGetAuthSession({
     query: {
@@ -101,7 +103,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         variant: 'destructive',
       });
     }
-  }, [logout, queryClient, toast]);
+    // The Google, email or X login ends too. Otherwise the next person on this
+    // browser could walk straight back into the treasury.
+    try {
+      await leave();
+    } catch {
+      toast({
+        title: 'Still signed in to the login service',
+        description: 'Check your connection and sign out again before you leave this device.',
+        variant: 'destructive',
+      });
+    }
+  }, [logout, queryClient, toast, leave]);
 
   // Stable context identity so consumers only re-render on real auth changes.
   const value = useMemo(

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Wallet, Loader2, Copy, ExternalLink, RefreshCw, Power, ShieldCheck, ShieldAlert } from 'lucide-react';
 import { useWalletContext } from './wallet-context';
 import { useAuthContext } from './auth-context';
+import { useSocialLogin } from './social-login-context';
 import { shortAddress } from '@/lib/arc-wallet';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useToast } from '@/hooks/use-toast';
@@ -10,6 +11,7 @@ export function WalletConnectButton() {
   const { wallet, info, openConnectModal } = useWalletContext();
   const { address, connecting, onArcChain, disconnect, switchChain } = wallet;
   const { session, signIn, signOut, isSigningIn } = useAuthContext();
+  const { personal } = useSocialLogin();
   const [menuOpen, setMenuOpen] = useState(false);
   const { toast } = useToast();
 
@@ -98,7 +100,7 @@ export function WalletConnectButton() {
           className="w-72 p-0 rounded-2xl border-border bg-card text-foreground shadow-xl overflow-hidden"
         >
           <div className="p-4 border-b border-border">
-            <p className="text-xs text-muted-foreground mb-1 uppercase tracking-[0.1em]">Connected Wallet</p>
+            <p className="text-xs text-muted-foreground mb-1 uppercase tracking-[0.1em]">{personal ? 'Your Revo wallet' : 'Connected Wallet'}</p>
             <div className="flex items-center justify-between">
               <span className="text-sm font-mono text-white/90 truncate mr-2 select-all leading-relaxed tabular-nums">{address}</span>
               <button
@@ -167,16 +169,19 @@ export function WalletConnectButton() {
                 </button>
               </>
             )}
-            <button
-              onClick={() => {
-                disconnect();
-                setMenuOpen(false);
-              }}
-              className="w-full flex items-center gap-3 px-3 py-2 text-sm text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-lg transition-colors text-left leading-relaxed"
-            >
-              <Power className="w-4 h-4" />
-              <span>Disconnect</span>
-            </button>
+            {/* A personal wallet has no extension to disconnect: Sign Out ends it. */}
+            {!personal && (
+              <button
+                onClick={() => {
+                  disconnect();
+                  setMenuOpen(false);
+                }}
+                className="w-full flex items-center gap-3 px-3 py-2 text-sm text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-lg transition-colors text-left leading-relaxed"
+              >
+                <Power className="w-4 h-4" />
+                <span>Disconnect</span>
+              </button>
+            )}
           </div>
         </PopoverContent>
       </Popover>

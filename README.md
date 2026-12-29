@@ -140,7 +140,8 @@ simulation: the only simulated feature in Revo is the risk drill, and it says so
 
 Four planes, one database, no shared mutable state outside PostgreSQL:
 
-- **Identity.** Any injected wallet (EIP-6963). The wallet signs a server nonce (EIP-191), the
+- **Identity.** Any injected wallet (EIP-6963), or Google, X or email through a Privy embedded
+  wallet when `VITE_PRIVY_APP_ID` is set. Either way the wallet signs a server nonce (EIP-191), the
   server issues an HttpOnly session scoped to exactly one treasury. Enabling autonomous
   execution and lifting the emergency pause require a sign-in less than 15 minutes old.
 - **Decision.** Express 5 API. Arcus compiles and explains; the policy engine clamps; proposals
@@ -304,6 +305,7 @@ its own treasury provisioned on the spot and becomes its admin.
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `PORT` | yes | Port for the API server and, separately, the Vite dev server |
+| `VITE_PRIVY_APP_ID` | web, optional | Public Privy app ID. Turns on Google, X and email login. Read when the web app is built, so rebuild after changing it. Never put the Privy app secret here |
 | `BASE_PATH` | web only | Base path the web app is served from (`/` locally) |
 | `API_PROXY_TARGET` | web, local only | API origin the Vite dev server forwards `/api` to, for example `http://localhost:8080` |
 | `DATABASE_URL` | yes | PostgreSQL connection string |

@@ -48,21 +48,26 @@ const sections: DocSection[] = [
         <DocList
           items={[
             <>
-              <strong>01: Connect a wallet.</strong> Any injected browser wallet is detected
-              automatically (EIP-6963). No extension-specific setup.
+              <strong>01: Sign in.</strong> Use Google, X or email and Revo gives you a personal wallet,
+              run by Privy. Or connect a browser wallet such as MetaMask, which is detected
+              automatically (EIP-6963).
             </>,
             <>
               <strong>02: Switch to Arc.</strong> The console offers the network switch
-              (chain 5042) if your wallet is elsewhere.
+              (chain 5042) if your browser wallet is elsewhere. A personal wallet is on Arc already.
             </>,
             <>
               <strong>03: Verify ownership.</strong> Sign a one-time message. The signature
-              proves control of the address; it costs no gas and authorizes no transfers.
+              proves control of the address; it costs no gas and authorizes no transfers. A personal
+              wallet does this step for you.
             </>,
           ]}
         />
         <DocNote label="First sign-in">
-          A first-time wallet is provisioned its own private treasury automatically and receives
+          Each Google, X or email account has its own wallet, so signing in with a different one
+          opens a different treasury. To use several logins for the same treasury, add them under
+          Wallet. If you lose every login to a personal wallet, nobody can restore it, so add a
+          second login or export the key. A first-time wallet is provisioned its own private treasury automatically and receives
           the administrator role. Treasuries start empty. Every number you see afterwards is a
           consequence of your own deposits and decisions.
         </DocNote>

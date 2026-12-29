@@ -1,3 +1,4 @@
+import { useSocialLogin } from './social-login-context';
 import { ArrowDownToLine, TerminalSquare, ArrowUpRight } from 'lucide-react';
 
 /**
@@ -7,13 +8,23 @@ import { ArrowDownToLine, TerminalSquare, ArrowUpRight } from 'lucide-react';
  * is funding it, so the overview says exactly that instead of graphing zeros.
  */
 export function TreasuryActivation({ onNavigate }: { onNavigate: (view: string) => void }) {
+  const { personal } = useSocialLogin();
   const steps = [
     {
       index: '01',
       title: 'Get USDC on Arc',
       body: 'Send USDC to your own wallet on Arc mainnet, from an exchange or bridge. Never send it from an exchange straight to the treasury.',
       meta: 'ARC MAINNET / REAL FUNDS',
-      action: (
+      action: personal ? (
+        <button
+          type="button"
+          onClick={() => onNavigate('wallet')}
+          data-testid="button-activation-address"
+          className="inline-flex items-center gap-2 px-5 py-3 text-[11px] font-mono uppercase tracking-[0.12em] font-bold text-white/90 bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.1] rounded-[4px] transition-colors whitespace-nowrap"
+        >
+          SHOW MY ADDRESS
+        </button>
+      ) : (
         <a
           href="https://explorer.arc.io"
           target="_blank"

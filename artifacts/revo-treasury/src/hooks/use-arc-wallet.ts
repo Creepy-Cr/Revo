@@ -157,8 +157,15 @@ export function useArcWallet(info: ChainParams | undefined) {
   }, [provider, info]);
 
   const disconnect = useCallback(() => {
-    setState((s) => ({ ...s, address: null, chainIdHex: null, error: null }));
-  }, []);
+    // Leaving a personal wallet clears the active provider. Fall back to the
+    // browser's own wallet, and drop anything still in flight.
+    const next = getInjectedProvider();
+    if (next !== provider) {
+      generationRef.current += 1;
+      setProvider(next);
+    }
+    setState((s) => ({ ...s, address: null, chainIdHex: null, connecting: false, error: null }));
+  }, [provider]);
 
   const onArcChain = Boolean(info && state.chainIdHex === info.chainIdHex.toLowerCase());
 

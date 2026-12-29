@@ -1,5 +1,6 @@
 import { defineChain, parseAbi, type Chain } from 'viem';
 import type { ChainParams } from '@workspace/api-client-react';
+import { personalWalletPreferred } from './social-login';
 
 /**
  * Browser-side Arc wallet plumbing. All chain parameters come from
@@ -42,6 +43,8 @@ export function setActiveProvider(provider: Eip1193Provider | null): void {
 export function getInjectedProvider(): Eip1193Provider | null {
   if (typeof window === 'undefined') return null;
   if (activeProvider) return activeProvider;
+  // A personal wallet is still loading: a browser extension must not stand in.
+  if (personalWalletPreferred()) return null;
   const eth = (window as { ethereum?: Eip1193Provider }).ethereum;
   return eth ?? null;
 }
